@@ -135,7 +135,7 @@ export function buildLeadConfirmationEmailHtml(data: {
 
     <div style="text-align:center;padding-top:8px;">
       ${data.sessionUrl ? `<a href="${data.sessionUrl}" style="display:inline-block;background:#E91E63;color:#fff;text-decoration:none;padding:12px 28px;border-radius:10px;font-size:14px;font-weight:600;">Pokračovat v konverzaci</a>` : ''}
-      <p style="font-size:11px;color:#9ca3af;margin:16px 0 0;">Máte otázky? Odpovězte na tento email nebo zavolejte +420 777 123 456.</p>
+      <p style="font-size:11px;color:#9ca3af;margin:16px 0 0;">Máte otázky? Odpovězte na tento email nebo zavolejte +420 736 483 169.</p>
     </div>
   </div>
   <p style="text-align:center;font-size:11px;color:#9ca3af;margin-top:16px;">Hypoteeka AI -- hypoteeka.cz</p>
@@ -302,7 +302,7 @@ export function buildCalculationEmailHtml(data: {
 
     ${data.ltvValue != null ? `
     <div style="margin-top:24px;padding-top:20px;border-top:1px solid #f3f4f6;">
-      <p style="font-size:12px;color:#9ca3af;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;">Bonita ČNB</p>
+      <p style="font-size:12px;color:#9ca3af;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;">Orientační bonita</p>
       <table style="width:100%;border-collapse:collapse;font-size:14px;">
         <tr><td style="padding:6px 0;color:#6b7280;">LTV</td><td style="padding:6px 0;text-align:right;">${pct(data.ltvValue)}</td><td style="padding:6px 0;text-align:right;width:30px;color:${checkColor(data.ltvOk)};font-weight:700;">${check(data.ltvOk)}</td></tr>
         <tr><td style="padding:6px 0;color:#6b7280;">DSTI</td><td style="padding:6px 0;text-align:right;">${pct(data.dstiValue)}</td><td style="padding:6px 0;text-align:right;width:30px;color:${checkColor(data.dstiOk)};font-weight:700;">${check(data.dstiOk)}</td></tr>
@@ -315,7 +315,7 @@ export function buildCalculationEmailHtml(data: {
       <p style="font-size:11px;color:#9ca3af;margin:16px 0 0;">Výsledky jsou orientační. Pro přesnou nabídku vás rádi spojíme s naším specialistou.</p>
     </div>
   </div>
-  <p style="text-align:center;font-size:11px;color:#9ca3af;margin-top:16px;">Hypoteeka AI -- metodika ČNB 2026</p>
+  <p style="text-align:center;font-size:11px;color:#9ca3af;margin-top:16px;">Hypoteeka AI -- orientační výpočet, o schválení rozhoduje banka</p>
 </div>
 </body>
 </html>`;

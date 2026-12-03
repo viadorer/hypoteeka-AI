@@ -1,31 +1,38 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { formatCZK, formatPercent } from '@/lib/format';
+import { formatCZK, formatPercent, formatReferencePeriod } from '@/lib/format';
 import { calculateAnnuity, calculateTotalInterest, DEFAULTS } from '@/lib/calculations';
 import { WidgetCard, ResultRow, SliderInput, Divider } from './shared';
 
-interface Scenario {
-  rate: number;
-  monthly: number;
-  totalInterest: number;
-  label: string;
+/**
+ * Odkud sazba pochází. Konkrétní sazbu klienta neznáme — ukazujeme jen průměr
+ * trhu podle ČNB ARAD a citlivost splátky na změnu sazby. Nikdy „nejnižší /
+ * nejvyšší sazbu na trhu" ani úsporu: řady ARAD pro jiné fixace to nejsou.
+ */
+export interface RateBasis {
+  source: 'cnb-arad';
+  /** Délka fixace, pro kterou průměr platí, např. „1–5 let". */
+  fixation: string;
+  /** ISO konec referenčního měsíce („2026-07-31"), null když ho nemáme uložený. */
+  period: string | null;
 }
 
 interface Props {
   propertyPrice: number;
   equity: number;
   rate?: number;
-  rpsn?: number;
+  rateBasis?: RateBasis | null;
   years?: number;
-  scenarios?: {
-    high: Scenario;
-    avg: Scenario;
-    our: Scenario;
-  };
-  saving?: number;
-  monthlySaving?: number;
+  /** Konverzace uložené před změnou nesou tři scénáře — použije se z nich jen průměr. */
+  scenarios?: { avg?: { rate: number } };
 }
+
+/** ±0,5 p. b. — ilustrace citlivosti, ne rozpětí nabídek bank. */
+const SENSITIVITY = 0.005;
+
+/** Orientační výpočet: na desítky korun, jinak jde o falešnou přesnost. */
+const roundTens = (n: number) => Math.round(n / 10) * 10;
 
 const HomeIcon = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -34,45 +41,40 @@ const HomeIcon = (
   </svg>
 );
 
-export function PaymentWidget({ propertyPrice, equity, rate, rpsn, years, scenarios, saving, monthlySaving }: Props) {
-  const initYears = years ?? DEFAULTS.years;
-  const initEquity = equity;
+export function PaymentWidget({ propertyPrice, equity, rate, rateBasis, years, scenarios }: Props) {
+  const [adjYears, setAdjYears] = useState(years ?? DEFAULTS.years);
+  const [adjEquity, setAdjEquity] = useState(equity);
 
-  const [adjYears, setAdjYears] = useState(initYears);
-  const [adjEquity, setAdjEquity] = useState(initEquity);
-
+  const baseRate = rate ?? scenarios?.avg?.rate ?? DEFAULTS.rate;
   const loanAmount = propertyPrice - adjEquity;
 
-  // Recalculate scenarios with adjusted values
   const computed = useMemo(() => {
-    if (!scenarios) {
-      const rateVal = rate ?? DEFAULTS.rate;
-      const monthly = calculateAnnuity(loanAmount, rateVal, adjYears * 12);
-      const totalInterest = calculateTotalInterest(monthly, loanAmount, adjYears * 12);
-      return { mode: 'simple' as const, rateVal, monthly, totalInterest, loanAmount };
-    }
-
-    const recalc = (r: number) => {
-      const m = calculateAnnuity(loanAmount, r, adjYears * 12);
-      const ti = calculateTotalInterest(m, loanAmount, adjYears * 12);
-      return { monthly: Math.round(m), totalInterest: Math.round(ti) };
+    const months = adjYears * 12;
+    const monthlyAt = (r: number) => calculateAnnuity(loanAmount, r, months);
+    const monthly = monthlyAt(baseRate);
+    const lowerRate = Math.max(baseRate - SENSITIVITY, 0.001);
+    const higherRate = baseRate + SENSITIVITY;
+    return {
+      monthly,
+      totalInterest: calculateTotalInterest(monthly, loanAmount, months),
+      lower: { rate: lowerRate, monthly: monthlyAt(lowerRate) },
+      higher: { rate: higherRate, monthly: monthlyAt(higherRate) },
     };
+  }, [loanAmount, adjYears, baseRate]);
 
-    const high = { ...scenarios.high, ...recalc(scenarios.high.rate) };
-    const avg = { ...scenarios.avg, ...recalc(scenarios.avg.rate) };
-    const our = { ...scenarios.our, ...recalc(scenarios.our.rate) };
-    const newSaving = high.totalInterest - our.totalInterest;
-    const newMonthlySaving = high.monthly - our.monthly;
-
-    return { mode: 'scenarios' as const, high, avg, our, saving: newSaving, monthlySaving: newMonthlySaving, loanAmount };
-  }, [loanAmount, adjYears, scenarios, rate]);
-
-  const equityMax = Math.min(propertyPrice * 0.9, propertyPrice);
+  const equityMax = propertyPrice * 0.9;
   const equityStep = propertyPrice > 5000000 ? 100000 : propertyPrice > 1000000 ? 50000 : 10000;
+
+  const sourceText = rateBasis
+    ? `Fixace ${rateBasis.fixation} · ČNB ARAD, ${
+        rateBasis.period
+          ? `průměr za ${formatReferencePeriod(rateBasis.period)}`
+          : 'poslední dostupný měsíční průměr'
+      }`
+    : 'Orientační sazba pro ilustraci výpočtu';
 
   return (
     <WidgetCard label="Splátka hypotéky" icon={HomeIcon}>
-      {/* Sliders */}
       <SliderInput
         label="Vlastní zdroje"
         value={adjEquity}
@@ -96,99 +98,57 @@ export function PaymentWidget({ propertyPrice, equity, rate, rpsn, years, scenar
         Úvěr {formatCZK(loanAmount)} na {adjYears} let
       </div>
 
-      {computed.mode === 'simple' ? (
-        <>
-          <div className="space-y-2">
-            <ResultRow label="Měsíční splátka" value={formatCZK(Math.round(computed.monthly))} />
-            <ResultRow label="Výše úvěru" value={formatCZK(computed.loanAmount)} />
-            <ResultRow label="Celkem na úrocích" value={formatCZK(Math.round(computed.totalInterest))} valueColor="text-red-600" />
-            <Divider />
-            <ResultRow label="Úroková sazba" value={formatPercent(computed.rateVal)} />
-          </div>
-        </>
-      ) : (
-        <>
-          {/* 3 scenario columns */}
-          <div className="grid grid-cols-3 gap-1.5">
-            <ScenarioCard label="Nejvyšší na trhu" rate={computed.high.rate} monthly={computed.high.monthly} totalInterest={computed.high.totalInterest} variant="muted" />
-            <ScenarioCard label="Průměr trhu" rate={computed.avg.rate} monthly={computed.avg.monthly} totalInterest={computed.avg.totalInterest} variant="default" />
-            <ScenarioCard label="Nejnižší na trhu" rate={computed.our.rate} monthly={computed.our.monthly} totalInterest={computed.our.totalInterest} variant="highlight" />
-          </div>
+      <div className="bg-surface-container-low border border-outline-variant/30 rounded-xl p-3 text-center">
+        <p className="text-[11px] text-on-surface/60">
+          {rateBasis ? 'Při průměrné sazbě trhu' : 'Při sazbě'} {formatPercent(baseRate, 2)}
+        </p>
+        <p className="text-2xl font-semibold text-on-surface mt-1 tabular-nums">
+          ≈ {formatCZK(roundTens(computed.monthly))}
+        </p>
+        <p className="text-[10px] text-on-surface/40">/ měsíc</p>
+        <p className="text-[10px] text-on-surface/50 mt-1.5">{sourceText}</p>
+      </div>
 
-          {/* Saving callout */}
-          {computed.saving > 0 && (
-            <div className="mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-              <p className="text-sm font-medium text-emerald-700">
-                Rozdíl: {formatCZK(computed.monthlySaving)}/měsíc
-              </p>
-              <p className="text-[11px] text-emerald-600 mt-0.5">
-                {formatCZK(computed.saving)} za celou dobu splácení
-              </p>
-            </div>
-          )}
-        </>
-      )}
+      <div className="mt-3">
+        <p className="text-[10px] font-medium uppercase tracking-wider text-on-surface/50 mb-1.5">
+          Jak se splátkou pohne sazba
+        </p>
+        <SensitivityRow label="−0,5 p. b." rate={computed.lower.rate} monthly={computed.lower.monthly} base={computed.monthly} />
+        <SensitivityRow label="+0,5 p. b." rate={computed.higher.rate} monthly={computed.higher.monthly} base={computed.monthly} />
+      </div>
 
-      {/* CTA message */}
+      <Divider />
+      <ResultRow
+        label="Celkem na úrocích"
+        value={`≈ ${formatCZK(Math.round(computed.totalInterest / 10000) * 10000)}`}
+      />
+
       <div className="mt-3 pt-3 border-t border-outline-variant/30">
         <p className="text-[11px] text-on-surface/40 leading-relaxed">
-          V praxi se zkušený poradce dokáže dostat i pod nejnižší uvedenou sazbu.
-          Záleží na osobních vazbách, zkušenostech s vyjednáváním a celkovém nastavení úvěru.
+          Průměr nových hypoték za celý trh, ne nabídka banky. Vaši sazbu určí banka
+          podle podílu úvěru k ceně nemovitosti, příjmu a délky fixace.
         </p>
       </div>
     </WidgetCard>
   );
 }
 
-function ScenarioCard({ label, rate, monthly, totalInterest, variant }: {
+function SensitivityRow({ label, rate, monthly, base }: {
   label: string;
   rate: number;
   monthly: number;
-  totalInterest: number;
-  variant: 'muted' | 'default' | 'highlight';
+  base: number;
 }) {
-  const styles = {
-    muted: {
-      bg: 'bg-surface-container-low',
-      border: 'border-outline-variant/30',
-      label: 'text-on-surface/40',
-      rate: 'text-on-surface/60',
-      monthly: 'text-on-surface/70',
-      interest: 'text-on-surface/40',
-    },
-    default: {
-      bg: 'bg-surface-container-low',
-      border: 'border-outline-variant/30',
-      label: 'text-on-surface/60',
-      rate: 'text-on-surface/80',
-      monthly: 'text-on-surface',
-      interest: 'text-on-surface/40',
-    },
-    highlight: {
-      bg: 'bg-[#FFF0F5]',
-      border: 'border-primary/20',
-      label: 'text-on-surface',
-      rate: 'text-on-surface',
-      monthly: 'text-on-surface',
-      interest: 'text-on-surface/60',
-    },
-  }[variant];
-
+  const diff = roundTens(monthly - base);
   return (
-    <div className={`${styles.bg} border ${styles.border} rounded-xl p-2 md:p-3 text-center`}>
-      <p className={`text-[9px] md:text-[10px] font-medium uppercase tracking-wider ${styles.label} mb-1 leading-tight min-h-[24px] flex items-center justify-center`}>
-        {label}
-      </p>
-      <p className={`text-xs md:text-sm font-semibold ${styles.rate}`}>
-        {formatPercent(rate)}
-      </p>
-      <p className={`text-sm md:text-lg font-semibold ${styles.monthly} mt-0.5`}>
-        {formatCZK(monthly)}
-      </p>
-      <p className="text-[9px] text-on-surface/40">/ měsíc</p>
-      <p className={`text-[9px] ${styles.interest} mt-1`}>
-        Úroky: {formatCZK(totalInterest)}
-      </p>
+    <div className="flex items-center justify-between gap-2 py-1 text-xs tabular-nums">
+      <span className="text-on-surface/60">
+        {label} <span className="text-on-surface/40">({formatPercent(rate, 2)})</span>
+      </span>
+      <span className="text-on-surface/80">≈ {formatCZK(roundTens(monthly))}</span>
+      <span className="text-on-surface/50 w-20 text-right">
+        {diff > 0 ? '+' : '−'}{formatCZK(Math.abs(diff))}
+      </span>
     </div>
   );
 }

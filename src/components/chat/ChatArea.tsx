@@ -171,7 +171,7 @@ export function ChatArea({ initialSessionId = null, onOpenSidebar }: ChatAreaPro
     // 1. INJECT STATIC GREETING IMMEDIATELY (no LLM, no wait)
     const staticGreeting = isValuation
       ? `Dobrý den, jsem ${tenant.agentName} — pomohu vám zjistit orientační cenu vaší nemovitosti za 2 minuty. S čím vám mohu pomoci?`
-      : `Dobrý den, jsem ${tenant.agentName} — váš nezávislý průvodce hypotékami. Pomohu vám spočítat splátku, ověřit bonitu, podívat se na investiční výnos, nebo srovnat refinanc. Co teď řešíte?`;
+      : `Dobrý den, jsem ${tenant.agentName} — AI průvodce hypotékami. Pomohu vám spočítat splátku, ověřit bonitu, podívat se na investiční výnos, nebo srovnat refinanc. Co teď řešíte?`;
 
     setMessages([
       {

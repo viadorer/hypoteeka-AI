@@ -156,17 +156,17 @@ export function LandingPage({ onStartChat, logoUrl, title, isValuation }: Props)
                   className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
                 />
                 <div>
-                  <h2 className="text-headline-md text-on-surface leading-tight">David Choc a tým</h2>
-                  <span className="text-label-md text-on-surface-variant">hypoteční specialisté</span>
+                  <h2 className="text-headline-md text-on-surface leading-tight">David Choc</h2>
+                  <span className="text-label-md text-on-surface-variant">hypoteční specialista, vázaný zástupce SAB servis s.r.o.</span>
                 </div>
               </div>
               <p className="text-body-md text-on-surface-variant mb-5">
                 Každý výpočet od Huga končí u skutečného člověka. Podle vaší situace — bydlení,
-                investice, refinancování — se vám ozve specialista přesně na ni,{' '}
+                investice, refinancování — se vám ozve specialista,{' '}
                 <strong className="text-on-surface">do 4 pracovních hodin</strong>.
               </p>
               <Link href="/poradce" className="text-primary text-label-md font-semibold hover:underline">
-                Poznat celý tým →
+                Kdo vám hypotéku zprostředkuje →
               </Link>
             </div>
           </div>

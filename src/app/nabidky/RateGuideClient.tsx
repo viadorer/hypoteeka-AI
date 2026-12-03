@@ -17,7 +17,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { calculateAnnuity, calculateTotalPaid } from '@/lib/calculations';
+import { calculateAnnuity, calculateTotalPaid, calculateRpsn } from '@/lib/calculations';
 import { formatCZK, formatPercent } from '@/lib/format';
 
 interface Props {
@@ -67,6 +67,8 @@ export function RateGuideClient({ avgRate, referencePeriod }: Props) {
 
   const monthly = calculateAnnuity(EXAMPLE.loan, avgRate / 100, EXAMPLE.years * 12);
   const totalPaid = calculateTotalPaid(monthly, EXAMPLE.years * 12);
+  // RPSN podle přílohy 6 zákona č. 257/2016 Sb., bez poplatků — viz text pod tabulkou.
+  const rpsn = calculateRpsn(EXAMPLE.loan, avgRate / 100, EXAMPLE.years * 12, {});
 
   // Orientační. Přesnost na koruny by u odhadu předstírala jistotu,
   // kterou nemá (CLAUDE.md 4.4).
@@ -132,6 +134,10 @@ export function RateGuideClient({ avgRate, referencePeriod }: Props) {
             <dd className="text-on-surface font-medium">{formatPercent(avgRate / 100, 2)} p. a.</dd>
           </div>
           <div className="flex justify-between border-b border-outline-variant/20 py-1.5">
+            <dt className="text-on-surface-variant">RPSN (bez poplatků)</dt>
+            <dd className="text-on-surface font-medium">{formatPercent(rpsn, 2)}</dd>
+          </div>
+          <div className="flex justify-between border-b border-outline-variant/20 py-1.5">
             <dt className="text-on-surface-variant">Měsíční splátka</dt>
             <dd className="text-on-surface font-medium">{formatCZK(Math.round(monthly))}</dd>
           </div>
@@ -141,9 +147,11 @@ export function RateGuideClient({ avgRate, referencePeriod }: Props) {
           </div>
         </dl>
         <p className="text-xs text-on-surface-variant mt-4 leading-relaxed">
-          Příklad počítá s průměrnou tržní sazbou uvedenou výše, bez poplatků za
-          poskytnutí, odhad a pojištění — ty se u jednotlivých bank liší a vstupují
-          až do RPSN konkrétní nabídky. Nejde o nabídku úvěru ani o příslib jeho
+          Příklad počítá s průměrnou tržní sazbou uvedenou výše, 360 měsíčními
+          anuitními splátkami a bez poplatků za poskytnutí, odhad, vedení účtu
+          a pojištění. RPSN je proto spočítaná jen z úrokové sazby podle přílohy 6
+          zákona č. 257/2016 Sb. Poplatky se u jednotlivých bank liší a RPSN
+          konkrétní nabídky bude vyšší. Nejde o nabídku úvěru ani o příslib jeho
           poskytnutí.
         </p>
       </section>
@@ -174,8 +182,7 @@ export function RateGuideClient({ avgRate, referencePeriod }: Props) {
         </h2>
         <p className="text-on-surface-variant text-sm mb-5 leading-relaxed">
           Zadejte cenu nemovitosti, vlastní zdroje a příjem. Uvidíte splátku,
-          podíl úvěru k ceně i to, jestli na úvěr dosáhnete — a kde máte prostor
-          sazbu vyjednat.
+          podíl úvěru k ceně i orientační bonitu.
         </p>
         <div className="flex flex-wrap gap-3">
           <button
@@ -209,15 +216,16 @@ export function RateGuideClient({ avgRate, referencePeriod }: Props) {
         </p>
       </section>
 
-      {/* 6. Kdo sazbu vyjednává */}
+      {/* 6. Kdo hypotéku zprostředkuje */}
       <section className="text-sm text-on-surface-variant leading-relaxed">
         <h2 className="text-base font-semibold text-on-surface mb-2">
-          Kdo pro vás sazbu vyjedná
+          Kdo vám hypotéku zprostředkuje
         </h2>
         <p>
-          Hypotéku sjednáváme jako vázaní zástupci samostatného zprostředkovatele
-          SAB servis s.r.o., IČO 24704008, zapsaného v seznamu regulovaných
-          subjektů ČNB. Konkrétní nabídku vždy potvrzuje banka — do té doby jsou
+          Hypotéku zprostředkovávají specialisté jako fyzické osoby v roli
+          vázaných zástupců samostatného zprostředkovatele SAB servis s.r.o.,
+          IČO 24704008, zapsaného v seznamu regulovaných subjektů ČNB.
+          QUADRUM s.r.o. ani Hypoteeka AI finanční služby neposkytují. Konkrétní nabídku vždy potvrzuje banka — do té doby jsou
           všechna čísla na tomto webu orientační.
         </p>
       </section>

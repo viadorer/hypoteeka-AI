@@ -15,7 +15,7 @@ import { getRecommendedWidgets, getNextQuestion } from './conversation-state';
 import type { LeadScore } from './lead-scoring';
 import { shouldOfferLeadCapture, shouldOfferMicroConversion } from './lead-scoring';
 import { getRatesContext } from '../data/rates';
-import { getCnbLimits } from '../data/cnb-limits';
+import { cnbLimitsPromptText } from '../cnb-limits';
 import { getBasePromptParts, getPhaseInstruction, getToolInstruction, getRelevantKnowledge, getPersonaPrompt, getOperationalRules, getValuationScenario, getPostValuationStrategy, getFinalReminder } from './prompt-service';
 import { getDefaultTenantId, getTenantConfigFromDB } from '../tenant/config';
 
@@ -35,15 +35,11 @@ export async function buildAgentPrompt(
   const baseParts = await getBasePromptParts(tenantId);
   const parts: string[] = [...baseParts];
 
-  // Aktuální sazby trhu (live z ČNB API + bank spreads z DB)
-  parts.push('\n---\n' + await getRatesContext(tenantId));
+  // Průměrné sazby trhu podle ČNB ARAD (bez „našich sazeb" z bank_spreads)
+  parts.push('\n---\n' + await getRatesContext());
 
-  // Aktuální limity ČNB (z DB nebo fallback)
-  const cnbLimits = await getCnbLimits(tenantId);
-  parts.push(`\nAKTUÁLNÍ LIMITY ČNB (platné od ${cnbLimits.validFrom}, zdroj: ${cnbLimits.source}):
-- LTV: max ${(cnbLimits.ltvLimit * 100).toFixed(0)} % (${(cnbLimits.ltvLimitYoung * 100).toFixed(0)} % pro žadatele do ${cnbLimits.youngAgeLimit} let)
-- DSTI: max ${(cnbLimits.dstiLimit * 100).toFixed(0)} % čistého měsíčního příjmu
-- DTI: max ${cnbLimits.dtiLimit}x ročního čistého příjmu`);
+  // Limity ČNB — jediný ověřený zdroj (src/lib/cnb-limits.ts)
+  parts.push('\n' + cnbLimitsPromptText());
 
   // Fáze konverzace (z DB)
   const phaseInstruction = await getPhaseInstruction(state.phase, tenantId);

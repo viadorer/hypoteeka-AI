@@ -6,6 +6,8 @@ import { WidgetCard, CtaButton } from './shared';
 interface Props {
   specialistName?: string;
   context?: string;
+  /** Pošle zvolený termín do konverzace. Widget sám nic nerezervuje. */
+  onSend?: (text: string) => void;
 }
 
 const CalendarIcon = (
@@ -41,14 +43,19 @@ function getNextWeekdays(count: number): { label: string; date: string; dayName:
 
 const TIME_SLOTS = ['9:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'];
 
-export function AppointmentWidget({ specialistName, context }: Props) {
+export function AppointmentWidget({ specialistName, context, onSend }: Props) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
 
   const days = getNextWeekdays(5);
 
+  // Dřív widget hlásil „Termín zarezervován" a slíbil potvrzení e-mailem,
+  // ačkoli nic neodesílal. Teď jen předá preferovaný termín do konverzace;
+  // termín platí až po potvrzení specialistou.
   const handleConfirm = () => {
+    const day = days.find(d => d.date === selectedDate);
+    onSend?.(`Preferuji konzultaci ${day?.dayName} ${day?.label} v ${selectedTime}.`);
     setConfirmed(true);
   };
 
@@ -62,7 +69,7 @@ export function AppointmentWidget({ specialistName, context }: Props) {
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <p className="text-sm font-medium text-on-surface mb-1">Termín zarezervován</p>
+          <p className="text-sm font-medium text-on-surface mb-1">Preferovaný termín předán</p>
           <p className="text-[13px] text-on-surface/60">
             {day?.dayName} {day?.label} v {selectedTime}
           </p>
@@ -72,7 +79,7 @@ export function AppointmentWidget({ specialistName, context }: Props) {
             </p>
           )}
           <p className="text-[11px] text-on-surface/40 mt-3">
-            Potvrzení vám přijde na email. Specialista se vám ozve v domluvený čas.
+            Termín zatím není potvrzený. Platí až poté, co ho specialista potvrdí. K tomu potřebuje váš kontakt.
           </p>
         </div>
       </WidgetCard>
@@ -135,13 +142,13 @@ export function AppointmentWidget({ specialistName, context }: Props) {
       {/* Confirm */}
       {selectedDate && selectedTime && (
         <CtaButton onClick={handleConfirm}>
-          Potvrdit termín {days.find(d => d.date === selectedDate)?.dayName} {days.find(d => d.date === selectedDate)?.label} v {selectedTime}
+          Navrhnout termín {days.find(d => d.date === selectedDate)?.dayName} {days.find(d => d.date === selectedDate)?.label} v {selectedTime}
         </CtaButton>
       )}
 
       <div className="mt-3 pt-3 border-t border-outline-variant/30">
         <p className="text-[11px] text-on-surface/40 leading-relaxed">
-          Konzultace je zdarma a nezávazná. Specialista vám zavolá v domluvený čas.
+          Konzultace je nezávazná. Zvolený čas je návrh, specialista ho potvrdí.
         </p>
       </div>
     </WidgetCard>

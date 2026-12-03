@@ -19,13 +19,13 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || `https://${tenant.domain}`;
 
 const siteTitle = isValuation
   ? 'Odhad.online - Orientační odhad ceny nemovitosti zdarma'
-  : 'Hypoteeka AI - Hypoteční poradce | Kalkulačka hypotéky online';
+  : 'Hypoteeka AI - Průvodce hypotékou | Kalkulačka hypotéky online';
 const siteDescription = isValuation
   ? 'Zjistěte orientační tržní cenu nebo výši nájmu vaší nemovitosti. Odhad bytu, domu i pozemku zdarma a nezávazně.'
-  : 'Spočítejte si hypotéku online s AI poradcem Hugo. Kalkulačka splátky, ověření bonity, porovnání sazeb bank. Bezplatná konzultace s hypotečním specialistou.';
+  : 'Spočítejte si orientační splátku hypotéky s AI asistentem Hugo. Kalkulačka splátky, orientační bonita, průměrná sazba podle ČNB. Konzultace se specialistou, vázaným zástupcem SAB servis s.r.o.';
 const siteKeywords = isValuation
   ? ['odhad nemovitosti', 'cena nemovitosti', 'odhad bytu', 'odhad domu', 'cena pozemku', 'tržní cena', 'odhad nájmu', 'pronájem', 'odhad online', 'odhad zdarma']
-  : ['hypotéka', 'hypoteční kalkulačka', 'kalkulačka hypotéky', 'splátka hypotéky', 'úroková sazba', 'bonita', 'LTV', 'DSTI', 'DTI', 'refinancování hypotéky', 'hypoteční poradce', 'srovnání hypoték', 'hypotéka online', 'AI poradce', 'Česká národní banka', 'ČNB sazby', 'fixace hypotéky'];
+  : ['hypotéka', 'hypoteční kalkulačka', 'kalkulačka hypotéky', 'splátka hypotéky', 'úroková sazba', 'bonita', 'LTV', 'DSTI', 'DTI', 'refinancování hypotéky', 'hypoteční poradce', 'hypotéka online', 'Česká národní banka', 'ČNB sazby', 'fixace hypotéky'];
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

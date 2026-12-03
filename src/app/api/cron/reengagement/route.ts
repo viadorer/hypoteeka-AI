@@ -67,7 +67,7 @@ export async function GET(req: Request) {
     </div>
 
     <p style="font-size:13px;color:#9ca3af;margin:16px 0 0;text-align:center;">
-      Nebo se rovnou spojte s naším specialistou na +420 777 123 456.
+      Nebo se rovnou spojte s naším specialistou na +420 736 483 169.
     </p>
   </div>
   <p style="text-align:center;font-size:11px;color:#9ca3af;margin-top:16px;">Hypoteeka AI -- hypoteeka.cz</p>

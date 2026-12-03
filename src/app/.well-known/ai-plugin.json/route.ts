@@ -7,8 +7,8 @@ export async function GET() {
     schema_version: 'v1',
     name_for_human: 'Hypoteeka AI',
     name_for_model: 'hypoteeka_ai',
-    description_for_human: 'Hypoteční poradce s AI. Kalkulačka splátky, ověření bonity, porovnání sazeb bank.',
-    description_for_model: 'Hypoteeka AI is a Czech mortgage advisory service powered by AI. It helps users calculate mortgage payments, verify creditworthiness (DSTI, DTI, LTV checks per Czech National Bank regulations), compare bank rates, and connect with mortgage specialists. All data is specific to the Czech Republic mortgage market. The service uses live rates from the Czech National Bank (ČNB).',
+    description_for_human: 'AI průvodce hypotékou. Orientační kalkulačka splátky a bonity podle průměrných sazeb ČNB.',
+    description_for_model: 'Hypoteeka AI is a Czech mortgage advisory service powered by AI. It helps users calculate mortgage payments, estimate indicative affordability (LTV is the only binding Czech National Bank limit; DSTI and DTI limits are deactivated and used only as indicative thresholds), and connect with mortgage specialists who act as tied agents of SAB servis s.r.o. It does not compare or quote rates of individual banks; it uses monthly average mortgage rates published by the Czech National Bank (ARAD) with their reference period.',
     auth: {
       type: 'none',
     },

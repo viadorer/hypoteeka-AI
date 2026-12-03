@@ -15,7 +15,6 @@ import { ValuationWidget } from './ValuationWidget';
 import { ValuationResultWidget } from './ValuationResultWidget';
 import { AddressSuggestWidget } from './AddressSuggestWidget';
 import { QuickReplyWidget } from './QuickReplyWidget';
-import { RateComparisonWidget } from './RateComparisonWidget';
 import { TimelineWidget } from './TimelineWidget';
 import { ChecklistWidget } from './ChecklistWidget';
 import { AppointmentWidget } from './AppointmentWidget';
@@ -33,7 +32,7 @@ interface ToolInvocation {
 const TOOL_LABELS: Record<string, string> = {
   show_property: 'Nemovitost',
   show_payment: 'Splátka hypotéky',
-  show_eligibility: 'Bonita ČNB',
+  show_eligibility: 'Orientační bonita',
   show_rent_vs_buy: 'Nájem vs. Hypotéka',
   show_investment: 'Investiční analýza',
   show_affordability: 'Kolik si můžete dovolit',
@@ -41,7 +40,6 @@ const TOOL_LABELS: Record<string, string> = {
   show_amortization: 'Průběh splácení',
   show_stress_test: 'Stress test',
   show_valuation: 'Ocenění nemovitosti',
-  show_rate_comparison: 'Porovnání sazeb',
   show_timeline: 'Proces koupě',
   show_checklist: 'Dokumenty',
   show_appointment: 'Rezervace termínu',
@@ -133,11 +131,9 @@ export function WidgetRenderer({
             propertyPrice={args.propertyPrice as number}
             equity={args.equity as number}
             rate={(out?.rate as number | undefined) ?? (args.rate as number | undefined)}
-            rpsn={(out?.rpsn as number | undefined) ?? (args.rpsn as number | undefined)}
+            rateBasis={out?.rateBasis as Parameters<typeof PaymentWidget>[0]['rateBasis']}
             years={(out?.years as number | undefined) ?? (args.years as number | undefined)}
-            scenarios={out?.scenarios as { high: { rate: number; monthly: number; totalInterest: number; label: string }; avg: { rate: number; monthly: number; totalInterest: number; label: string }; our: { rate: number; monthly: number; totalInterest: number; label: string } } | undefined}
-            saving={out?.saving as number | undefined}
-            monthlySaving={out?.monthlySaving as number | undefined}
+            scenarios={out?.scenarios as { avg?: { rate: number } } | undefined}
           />
           {nextSteps}
         </>
@@ -151,6 +147,8 @@ export function WidgetRenderer({
             equity={args.equity as number}
             monthlyIncome={args.monthlyIncome as number}
             isYoung={args.isYoung as boolean | undefined}
+            isInvestment={args.isInvestment as boolean | undefined}
+            rate={(toolInvocation.output as Record<string, unknown> | undefined)?.rate as number | undefined}
           />
           {nextSteps}
         </>
@@ -185,6 +183,7 @@ export function WidgetRenderer({
             monthlyIncome={args.monthlyIncome as number}
             equity={args.equity as number}
             isYoung={args.isYoung as boolean | undefined}
+            rate={(toolInvocation.output as Record<string, unknown> | undefined)?.rate as number | undefined}
           />
           {nextSteps}
         </>
@@ -195,7 +194,7 @@ export function WidgetRenderer({
           <RefinanceWidget
             remainingBalance={args.remainingBalance as number}
             currentRate={args.currentRate as number}
-            newRate={args.newRate as number | undefined}
+            newRate={(args.newRate as number | undefined) ?? ((toolInvocation.output as Record<string, unknown> | undefined)?.compareRate as number | undefined)}
             remainingYears={args.remainingYears as number}
           />
           {nextSteps}
@@ -206,7 +205,7 @@ export function WidgetRenderer({
         <>
           <AmortizationWidget
             loanAmount={args.loanAmount as number}
-            rate={args.rate as number | undefined}
+            rate={(args.rate as number | undefined) ?? ((toolInvocation.output as Record<string, unknown> | undefined)?.rate as number | undefined)}
             years={args.years as number | undefined}
           />
           {nextSteps}
@@ -217,7 +216,7 @@ export function WidgetRenderer({
         <>
           <StressTestWidget
             loanAmount={args.loanAmount as number}
-            rate={args.rate as number | undefined}
+            rate={(args.rate as number | undefined) ?? ((toolInvocation.output as Record<string, unknown> | undefined)?.baseRate as number | undefined)}
             years={args.years as number | undefined}
           />
           {nextSteps}
@@ -268,25 +267,6 @@ export function WidgetRenderer({
           {nextSteps}
         </>
       );
-    case 'show_rate_comparison': {
-      const out = toolInvocation.output;
-      if (!out || !out.banks) return <WidgetSkeleton toolName={toolName} />;
-      return (
-        <>
-          <RateComparisonWidget
-            loanAmount={out.loanAmount as number}
-            years={out.years as number}
-            banks={out.banks as { label: string; rate: number; monthly: number; color: string }[]}
-            bestRate={out.bestRate as number}
-            worstRate={out.worstRate as number}
-            bestMonthly={out.bestMonthly as number}
-            worstMonthly={out.worstMonthly as number}
-            totalDifference={out.totalDifference as number}
-          />
-          {nextSteps}
-        </>
-      );
-    }
     case 'show_timeline':
       return (
         <>
@@ -312,6 +292,7 @@ export function WidgetRenderer({
           <AppointmentWidget
             specialistName={args.specialistName as string | undefined}
             context={args.context as string | undefined}
+            onSend={onSend}
           />
           {nextSteps}
         </>

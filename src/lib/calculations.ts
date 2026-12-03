@@ -1,21 +1,24 @@
 // Hypoteeka AI - Calculation Engine
-// CLIENT-SIDE FALLBACKS ONLY. Server-side code uses:
-//   getDynamicDefaultRate() for rate/rpsn (from DB + ARAD)
-//   getCnbLimits() for LTV/DSTI/DTI limits (from DB)
+// Čistá matematika bez importů (testy: tests/*.test.ts).
+// Sazba: server používá getDynamicDefaultRate() (průměr ČNB ARAD).
+// Limity: zdroj pravdy je src/lib/cnb-limits.ts — hodnoty níže s ním musí
+// souhlasit (hlídá test). DSTI a DTI jsou jen orientační hranice, regulatorní
+// limity ČNB jsou deaktivované.
 
 export const DEFAULTS = {
-  rate: 0.045,
-  rpsn: 0.047,
+  /** Ilustrační sazba, když nejsou data ČNB — nikdy ji nevydávat za tržní. */
+  rate: 0.05,
   months: 360,
   years: 30,
   ltvLimit: 0.80,
   ltvLimitYoung: 0.90,
   dstiLimit: 0.45,
-  dtiLimit: 9.5,
+  dtiLimit: 8.5,
 };
 
 export function calculateAnnuity(principal: number, rateAnnual = DEFAULTS.rate, months = DEFAULTS.months): number {
   const r = rateAnnual / 12;
+  if (r === 0) return principal / months;
   return principal * (r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
 }
 
@@ -100,10 +103,12 @@ export function checkEligibility(
   equity: number,
   monthlyIncome: number,
   isYoung = false,
-  limits?: CnbLimitsOverride
+  limits?: CnbLimitsOverride,
+  rateAnnual = DEFAULTS.rate,
+  months = DEFAULTS.months
 ): EligibilityResult {
   const loanAmount = propertyPrice - equity;
-  const monthlyPayment = calculateAnnuity(loanAmount);
+  const monthlyPayment = calculateAnnuity(loanAmount, rateAnnual, months);
   const ltvValue = calculateLTV(loanAmount, propertyPrice);
   const ltvLimit = isYoung
     ? (limits?.ltvLimitYoung ?? DEFAULTS.ltvLimitYoung)
@@ -119,8 +124,8 @@ export function checkEligibility(
 
   const reasons: string[] = [];
   if (!ltvOk) reasons.push(`LTV ${(ltvValue * 100).toFixed(1)} % prekracuje limit ${(ltvLimit * 100).toFixed(0)} % - navyste vlastni zdroje`);
-  if (!dstiOk) reasons.push(`DSTI ${(dstiValue * 100).toFixed(1)} % prekracuje limit ${(dstiLimitVal * 100).toFixed(0)} % - splatka je prilis vysoka vuci prijmu`);
-  if (!dtiOk) reasons.push(`DTI ${dtiValue.toFixed(1)}x prekracuje limit ${dtiLimitVal} - celkovy dluh je prilis vysoky`);
+  if (!dstiOk) reasons.push(`DSTI ${(dstiValue * 100).toFixed(1)} % je nad orientacni hranici ${(dstiLimitVal * 100).toFixed(0)} % (limit CNB deaktivovan, banky si hranici urcuji samy) - splatka je vysoka vuci prijmu`);
+  if (!dtiOk) reasons.push(`DTI ${dtiValue.toFixed(1)}x je nad hranici ${dtiLimitVal}x rocniho prijmu - celkovy dluh je vysoky vuci prijmu`);
 
   return {
     ltvValue, ltvLimit, ltvOk,
@@ -272,7 +277,7 @@ export function calculateAffordability(
   const maxPropertyPrice = Math.min(maxPropertyFromLTV, maxPropertyFromLoan);
 
   const actualLoan = maxPropertyPrice - equity;
-  const monthlyPayment = calculateAnnuity(actualLoan);
+  const monthlyPayment = calculateAnnuity(actualLoan, rateVal);
 
   return {
     maxLoan: Math.round(actualLoan),
@@ -414,4 +419,44 @@ export function getAmortizationMilestones(
   });
 
   return { milestones, totalPaid, totalInterest };
+}
+
+
+// ============================================================
+// RPSN podle přílohy 6 zákona č. 257/2016 Sb.
+// ============================================================
+// RPSN je roční sazba X, při které se současná hodnota čerpání rovná
+// současné hodnotě splátek a nákladů: Σ C_k (1+X)^(-t_k) = Σ D_l (1+X)^(-s_l),
+// čas v letech od prvního čerpání (měsíc = 1/12 roku). Bez poplatků vychází
+// RPSN = (1 + i/12)^12 − 1. Číslo smí jít ven jen spolu s rozpadem nákladů,
+// které do něj vstoupily (CLAUDE.md 3.3) — odhad bez poplatků není RPSN nabídky.
+
+export interface RpsnCosts {
+  /** Jednorázové náklady při čerpání (poplatek za poskytnutí, odhad…), Kč. */
+  upfrontFees?: number;
+  /** Pravidelné měsíční náklady spojené s úvěrem (vedení účtu, povinné pojištění), Kč. */
+  monthlyFees?: number;
+}
+
+export function calculateRpsn(
+  principal: number,
+  rateAnnual: number,
+  months: number,
+  costs: RpsnCosts = {}
+): number {
+  const payment = calculateAnnuity(principal, rateAnnual, months);
+  const monthlyOut = payment + (costs.monthlyFees ?? 0);
+  // Klient fakticky dostane jistinu ponížené o jednorázové náklady.
+  const netDrawdown = principal - (costs.upfrontFees ?? 0);
+
+  // Měsíční sazba j: Σ monthlyOut/(1+j)^k = netDrawdown; X = (1+j)^12 − 1.
+  const pv = (j: number) => (j === 0 ? monthlyOut * months : monthlyOut * (1 - Math.pow(1 + j, -months)) / j);
+  let lo = 0;
+  let hi = 1; // 1 = 100 % měsíčně, bezpečná horní mez
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (pv(mid) > netDrawdown) lo = mid; else hi = mid;
+  }
+  const j = (lo + hi) / 2;
+  return Math.pow(1 + j, 12) - 1;
 }

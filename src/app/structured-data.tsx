@@ -13,7 +13,7 @@ export function StructuredData() {
     logo: `${siteUrl}${tenant.branding.logoUrl ?? '/logo.png'}`,
     description: isValuation
       ? 'Orientační odhad tržní ceny nemovitosti zdarma. Odhad bytu, domu i pozemku na základě reálných dat z trhu.'
-      : 'Hypoteční poradenství s využitím umělé inteligence. Kalkulačka hypotéky, ověření bonity, porovnání sazeb bank.',
+      : 'Hypoteční kalkulačka a AI průvodce. Orientační splátka a bonita podle průměrných sazeb ČNB, předání hypotečnímu specialistovi (vázaný zástupce SAB servis s.r.o.).',
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer service',
@@ -35,7 +35,7 @@ export function StructuredData() {
     },
     description: isValuation
       ? 'AI asistent pro orientační odhad ceny nemovitosti. Zjistěte tržní cenu nebo výši nájmu bytu, domu či pozemku -- zdarma a nezávazně.'
-      : 'AI hypoteční poradce Hugo. Spočítá splátku, ověří bonitu, porovná nabídky bank. Za minutu víte, na co dosáhnete.',
+      : 'AI průvodce Hugo spočítá orientační splátku a bonitu podle průměrných sazeb ČNB a na přání vás spojí s hypotečním specialistou.',
     featureList: isValuation
       ? [
           'Orientační odhad prodejní ceny nemovitosti',
@@ -47,9 +47,8 @@ export function StructuredData() {
         ]
       : [
           'Kalkulačka hypoteční splátky',
-          'Ověření bonity a dosažitelnosti',
-          'Porovnání sazeb bank',
-          'Live sazby z ČNB',
+          'Orientační bonita a dosažitelnost',
+          'Průměrné sazby hypoték podle ČNB ARAD',
           'Analýza nájem vs. vlastní bydlení',
           'Investiční kalkulačka nemovitostí',
           'Bezplatná konzultace se specialistou',
@@ -101,7 +100,7 @@ export function StructuredData() {
             name: 'Co je LTV u hypotéky?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'LTV (Loan-to-Value) je poměr výše úvěru k hodnotě nemovitosti. ČNB doporučuje maximální LTV 80 % (90 % pro žadatele do 36 let).',
+              text: 'LTV (Loan-to-Value) je poměr výše úvěru k hodnotě nemovitosti. Závazný limit ČNB pro úvěr na vlastní bydlení je LTV 80 % (90 % pro žadatele mladší 36 let). U investičních hypoték ČNB od 1. 4. 2026 doporučuje nejvýše 70 %.',
             },
           },
           {
@@ -109,7 +108,7 @@ export function StructuredData() {
             name: 'Co je DSTI?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'DSTI (Debt Service-to-Income) je poměr měsíční splátky všech úvěrů k čistému měsíčnímu příjmu. ČNB doporučuje maximum 45 %.',
+              text: 'DSTI (Debt Service-to-Income) je poměr měsíční splátky všech úvěrů k čistému měsíčnímu příjmu. Regulatorní limit ČNB pro DSTI je od 1. 7. 2023 deaktivován; hranici si dnes určují banky samy.',
             },
           },
           {
@@ -117,7 +116,7 @@ export function StructuredData() {
             name: 'Jak dlouho trvá schválení hypotéky?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Standardní doba schválení hypotéky je 2-4 týdny od podání kompletní žádosti. Předschválení (prescoring) lze získat do 24 hodin.',
+              text: 'Záleží na bance a na tom, jak rychle doložíte podklady. Konkrétní lhůtu sdělí banka při podání žádosti.',
             },
           },
           {
@@ -125,7 +124,7 @@ export function StructuredData() {
             name: 'Kolik vlastních zdrojů potřebuji na hypotéku?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Minimálně 20 % ceny nemovitosti (LTV max 80 %). Pro žadatele do 36 let stačí 10 % (LTV max 90 %).',
+              text: 'U vlastního bydlení zpravidla alespoň 20 % hodnoty nemovitosti (limit LTV 80 %), u žadatelů mladších 36 let 10 % (LTV 90 %). Hodnotu určuje odhad banky, ne kupní cena.',
             },
           },
           {
@@ -133,7 +132,7 @@ export function StructuredData() {
             name: 'Co je fixace hypotéky?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Fixace je období, po které je garantovaná úroková sazba. Běžné délky: 1, 3, 5, 7, 10 let. Po skončení fixace lze refinancovat bez poplatku.',
+              text: 'Fixace je období, po které je garantovaná úroková sazba. Délku nabízí každá banka jinak. Ke konci fixace lze úvěr bez poplatku splatit nebo refinancovat u jiné banky (zákon č. 257/2016 Sb.).',
             },
           },
         ],

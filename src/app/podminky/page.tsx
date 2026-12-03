@@ -57,8 +57,8 @@ export default function LegalPage() {
               <strong>QUADRUM s.r.o.</strong>
             </p>
             <ul className="space-y-1">
-              <li><strong>Sídlo Plzeň:</strong> Dřevěná 99/3, 301 00 Plzeň</li>
-              <li><strong>Sídlo Praha:</strong> Pod turnovskou tratí 182/18, 198 00 Praha — Hloubětín</li>
+              <li><strong>Kancelář Plzeň:</strong> Dřevěná 99/3, 301 00 Plzeň</li>
+              <li><strong>Kancelář Praha:</strong> Pod turnovskou tratí 182/18, 198 00 Praha — Hloubětín</li>
               <li><strong>Email:</strong> <a className="text-[#b80049] hover:underline" href="mailto:info@quadrum.cz">info@quadrum.cz</a></li>
               <li><strong>Telefon:</strong> <a className="text-[#b80049] hover:underline" href="tel:+420736483169">+420 736 483 169</a></li>
             </ul>
@@ -123,7 +123,7 @@ export default function LegalPage() {
               <strong>Správce údajů:</strong> QUADRUM s.r.o. (kontakty viz část 1).
             </p>
             <p>
-              <strong>Příjemce údajů:</strong> jednotlivý poradce QUADRUM s.r.o. v roli vázaného
+              <strong>Příjemce údajů:</strong> specialista (fyzická osoba) v roli vázaného
               zástupce SAB servis s.r.o., kterému jsou údaje předány na základě vašeho souhlasu
               za účelem nezávazné konzultace a přípravy nabídky financování.
             </p>
@@ -145,11 +145,13 @@ export default function LegalPage() {
               <strong>Doba uchování:</strong> osobní údaje zpracováváme po dobu nezbytně nutnou
               k naplnění účelu, nejdéle však po dobu stanovenou právními předpisy
               (zpravidla 10 let od posledního kontaktu pro účely povinností zprostředkovatele
-              dle § 257/2016 Sb.). Auditní stopa souhlasu je archivována odděleně.
+              dle zákona č. 257/2016 Sb.). Auditní stopa souhlasu je archivována odděleně.
             </p>
             <p>
-              <strong>Předávání mimo EU:</strong> osobní údaje nejsou předávány do třetích zemí
-              mimo Evropský hospodářský prostor.
+              <strong>Předávání mimo EU:</strong> konverzaci s AI asistentem zpracovává jazykový
+              model Google Gemini (Google LLC) a analytické cookies Google Analytics se načítají
+              jen s vaším souhlasem. Údaje tak mohou být předány společnosti Google LLC do USA;
+              Google LLC je certifikována v rámci EU-US Data Privacy Framework.
             </p>
           </div>
         </section>

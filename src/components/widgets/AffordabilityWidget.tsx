@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { formatCZK } from '@/lib/format';
-import { calculateAffordability } from '@/lib/calculations';
+import { formatCZK, formatPercent } from '@/lib/format';
+import { calculateAffordability, DEFAULTS } from '@/lib/calculations';
 import { WidgetCard, ResultRow, SliderInput, Divider } from './shared';
 
 interface Props {
   monthlyIncome: number;
   equity: number;
   isYoung?: boolean;
+  /** Sazba ze serveru (průměr ČNB ARAD). Bez ní ilustrační DEFAULTS.rate. */
+  rate?: number;
 }
 
 const WalletIcon = (
@@ -19,13 +21,13 @@ const WalletIcon = (
   </svg>
 );
 
-export function AffordabilityWidget({ monthlyIncome, equity, isYoung }: Props) {
+export function AffordabilityWidget({ monthlyIncome, equity, isYoung, rate }: Props) {
   const [adjIncome, setAdjIncome] = useState(monthlyIncome);
   const [adjEquity, setAdjEquity] = useState(equity);
 
   const result = useMemo(
-    () => calculateAffordability(adjIncome, adjEquity, isYoung),
-    [adjIncome, adjEquity, isYoung]
+    () => calculateAffordability(adjIncome, adjEquity, isYoung, undefined, rate),
+    [adjIncome, adjEquity, isYoung, rate]
   );
 
   return (
@@ -59,6 +61,11 @@ export function AffordabilityWidget({ monthlyIncome, equity, isYoung }: Props) {
         <ResultRow label="Vlastní zdroje" value={formatCZK(adjEquity)} />
         <ResultRow label="Měsíční splátka" value={formatCZK(result.monthlyPayment)} />
       </div>
+      <p className="mt-3 text-[11px] text-on-surface/50">
+        Orientačně při sazbě {formatPercent(rate ?? DEFAULTS.rate, 2)}{rate ? ' (průměr trhu podle ČNB)' : ' (ilustrační)'} a 30 letech.
+        Počítá se závazným limitem LTV a orientačními hranicemi splátky 45 % příjmu a dluhu 8,5× ročního příjmu
+        — regulatorní limity ČNB pro DSTI a DTI jsou deaktivované. Kolik půjčí banka, určí její posouzení.
+      </p>
     </WidgetCard>
   );
 }

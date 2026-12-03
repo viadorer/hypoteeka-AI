@@ -51,9 +51,9 @@ const NEXT_STEPS: Record<string, { title: string; steps: NextStep[] }> = {
   show_payment: {
     title: 'Co mohu udělat dál',
     steps: [
-      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Ověřím, jestli splníte podmínky bank podle pravidel ČNB.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
+      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Orientačně ověřím LTV (limit ČNB) a poměr splátky k příjmu.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
       { icon: Home, label: 'Porovnat s nájmem', desc: 'Srovnání měsíčních nákladů na nájem a hypotéku.', message: 'Porovnej mi splátku hypotéky s nájmem.', leadsTo: 'show_rent_vs_buy' },
-      { icon: TrendingUp, label: 'Stress test sazby', desc: 'Co se stane se splátkou, když sazba vzroste o 1--2 %.', message: 'Co se stane se splátkou, když sazba vzroste?', leadsTo: 'show_stress_test' },
+      { icon: TrendingUp, label: 'Stress test sazby', desc: 'Co se stane se splátkou, když sazba vzroste o 1–2 procentní body.', message: 'Co se stane se splátkou, když sazba vzroste?', leadsTo: 'show_stress_test' },
       EMAIL_STEP,
     ],
   },
@@ -61,22 +61,22 @@ const NEXT_STEPS: Record<string, { title: string; steps: NextStep[] }> = {
     title: 'Další kroky',
     steps: [
       { icon: PiggyBank, label: 'Kolik si mohu dovolit', desc: 'Maximální cena nemovitosti podle vašeho příjmu.', message: 'Kolik si mohu maximálně dovolit?', leadsTo: 'show_affordability' },
-      { icon: Calculator, label: 'Spočítat splátku', desc: 'Přesný výpočet měsíční splátky s aktuální sazbou.', message: 'Spočítej mi měsíční splátku.', leadsTo: 'show_payment' },
+      { icon: Calculator, label: 'Spočítat splátku', desc: 'Výpočet měsíční splátky s průměrnou sazbou podle ČNB.', message: 'Spočítej mi měsíční splátku.', leadsTo: 'show_payment' },
       EMAIL_STEP,
     ],
   },
   show_affordability: {
     title: 'Další kroky',
     steps: [
-      { icon: Calculator, label: 'Spočítat splátku', desc: 'Přesný výpočet splátky pro tuto částku.', message: 'Spočítej mi měsíční splátku pro tuto částku.', leadsTo: 'show_payment' },
-      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Ověřím podmínky bank podle pravidel ČNB.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
+      { icon: Calculator, label: 'Spočítat splátku', desc: 'Výpočet splátky pro tuto částku.', message: 'Spočítej mi měsíční splátku pro tuto částku.', leadsTo: 'show_payment' },
+      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Orientačně ověřím LTV (limit ČNB) a poměr splátky k příjmu.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
       EMAIL_STEP,
     ],
   },
   show_rent_vs_buy: {
     title: 'Další kroky',
     steps: [
-      { icon: Calculator, label: 'Spočítat splátku', desc: 'Přesný výpočet měsíční splátky hypotéky.', message: 'Spočítej mi přesnou splátku hypotéky.', leadsTo: 'show_payment' },
+      { icon: Calculator, label: 'Spočítat splátku', desc: 'Výpočet měsíční splátky hypotéky.', message: 'Spočítej mi přesnou splátku hypotéky.', leadsTo: 'show_payment' },
       { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Splním podmínky banky pro tuto hypotéku?', message: 'Splním podmínky banky pro tuto hypotéku?', leadsTo: 'show_eligibility' },
     ],
   },
@@ -110,7 +110,7 @@ const NEXT_STEPS: Record<string, { title: string; steps: NextStep[] }> = {
     title: 'Co mohu udělat dál',
     steps: [
       { icon: Calculator, label: 'Spočítat splátku', desc: 'Měsíční splátka pro tuto nemovitost.', message: 'Spočítej mi splátku pro tuto nemovitost.', leadsTo: 'show_payment' },
-      { icon: PiggyBank, label: 'Kolik potřebuji naspořit', desc: 'Minimální vlastní zdroje podle pravidel ČNB.', message: 'Kolik vlastních zdrojů budu potřebovat?' },
+      { icon: PiggyBank, label: 'Kolik potřebuji naspořit', desc: 'Minimální vlastní zdroje podle limitu LTV ČNB.', message: 'Kolik vlastních zdrojů budu potřebovat?' },
       { icon: Search, label: 'Ocenění nemovitosti', desc: 'Zjistěte tržní hodnotu nemovitosti.', message: 'Chci zjistit hodnotu nemovitosti.', leadsTo: 'request_valuation' },
     ],
   },
@@ -118,15 +118,7 @@ const NEXT_STEPS: Record<string, { title: string; steps: NextStep[] }> = {
     title: 'Další kroky',
     steps: [
       { icon: Calculator, label: 'Spočítat splátku', desc: 'Měsíční splátka hypotéky s aktuální sazbou.', message: 'Spočítej mi měsíční splátku hypotéky.', leadsTo: 'show_payment' },
-      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Ověřím podmínky bank podle pravidel ČNB.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
-    ],
-  },
-  show_rate_comparison: {
-    title: 'Další kroky',
-    steps: [
-      { icon: Calculator, label: 'Spočítat splátku', desc: 'Přesný výpočet splátky s konkrétní sazbou.', message: 'Spočítej mi přesnou splátku hypotéky.', leadsTo: 'show_payment' },
-      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Ověřím, jestli splníte podmínky bank.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
-      { icon: Clock, label: 'Jak probíhá koupě', desc: 'Časová osa celého procesu koupě nemovitosti.', message: 'Jak probíhá proces koupě nemovitosti?', leadsTo: 'show_timeline' },
+      { icon: ShieldCheck, label: 'Zkontrolovat bonitu', desc: 'Orientačně ověřím LTV (limit ČNB) a poměr splátky k příjmu.', message: 'Chci zkontrolovat, jestli splním podmínky banky.', leadsTo: 'show_eligibility' },
     ],
   },
   show_timeline: {

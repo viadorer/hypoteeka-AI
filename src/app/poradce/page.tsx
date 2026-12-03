@@ -6,7 +6,7 @@ import { LegalFooter } from '@/components/layout/LegalFooter';
 import { loadAllActiveBrokers } from '@/lib/broker-pool';
 
 export const metadata: Metadata = {
-  title: 'Naši poradci | Kdo pro vás sazbu vyjedná',
+  title: 'Naši poradci | Kdo vám hypotéku zprostředkuje',
   description:
     'Hypoteční specialisté Hypoteeky — vázaní zástupci SAB servis s.r.o. s registrací ověřitelnou v seznamu ČNB (JERRS).',
   alternates: { canonical: 'https://www.hypoteeka.cz/poradce' },
@@ -29,12 +29,12 @@ export default async function AdvisorsPage() {
       <SiteHeader />
       <main className="max-w-[820px] mx-auto px-4 py-12 md:py-16 flex-1 w-full">
         <h1 className="text-3xl md:text-4xl font-bold text-on-surface mb-3">
-          Kdo pro vás sazbu vyjedná
+          Kdo vám hypotéku zprostředkuje
         </h1>
         <p className="text-on-surface-variant leading-relaxed mb-10">
-          Hugo vás podle situace spojí se specialistou přesně na ni. Všichni jsou
-          vázaní zástupci SAB servis s.r.o. s registrací ověřitelnou v seznamu ČNB.
-          Specialista porovná skutečné nabídky bank, vyjedná podmínky a provede vás
+          Hugo vás spojí se specialistou. Hypotéky zprostředkovává jen specialista
+          v roli vázaného zástupce SAB servis s.r.o. s registrací ověřitelnou v seznamu ČNB.
+          Specialista porovná skutečné nabídky bank a provede vás
           schválením až po čerpání — ozve se do 4 pracovních hodin; konzultace je
           zdarma a k ničemu nezavazuje, odměnu hradí banka.
         </p>

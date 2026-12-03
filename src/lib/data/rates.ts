@@ -16,6 +16,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { HYPOTEEKA_DB_SCHEMA } from '../supabase/client';
 import { getDefaultTenantId } from '../tenant/config';
+import { formatReferencePeriod } from '../format';
 
 // ---- ARAD config ----
 const ARAD_BASE = 'https://www.cnb.cz/aradb/api/v1';
@@ -57,9 +58,13 @@ export interface LiveRates {
   mortgageRateFix10y: number;
   mortgageRateFix10yPlus: number;
   mortgageRpsn: number;
+  /** Konec měsíce, za který průměrné sazby hypoték platí (ISO). ARAD publikuje
+   *  s odstupem, takže to NENÍ lastUpdated. null = období neznáme. */
+  mortgageRatePeriod: string | null;
   // Objemy (mil. CZK)
   mortgageVolumeTotal: number;
   mortgageVolumeFix5y: number;
+  /** Den stažení z ARAD — ne datum, ke kterému sazby platí. */
   lastUpdated: string;
   source: string;
 }
@@ -100,7 +105,19 @@ function today(): string {
 // ============================================================
 // ARAD fetch (raw HTTP)
 // ============================================================
-async function fetchFromArad(): Promise<Record<string, number> | null> {
+interface AradData {
+  values: Record<string, number>;
+  /** Období posledního pozorování každého ukazatele, ISO (YYYY-MM-DD). */
+  periods: Record<string, string>;
+}
+
+/** ARAD vrací období jako "20260731". */
+function parseAradPeriod(raw: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(raw.replace(/"/g, '').trim());
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
+async function fetchFromArad(): Promise<AradData | null> {
   try {
     const idList = Object.values(INDICATORS).join(',');
     const url = `${ARAD_BASE}/data?indicator_id_list=${idList}&months_before=3&api_key=${ARAD_API_KEY}&delimiter=pipe&decimal_separator=point&period_sort=desc`;
@@ -112,17 +129,21 @@ async function fetchFromArad(): Promise<Record<string, number> | null> {
     const lines = text.trim().split('\n');
     if (lines.length < 2) return null;
 
-    const result: Record<string, number> = {};
-    const seen = new Set<string>();
+    // Sloupce: indicator_id|snapshot_id|period|value, řazeno od nejnovějšího období
+    const values: Record<string, number> = {};
+    const periods: Record<string, string> = {};
     for (let i = 1; i < lines.length; i++) {
       const parts = lines[i].split('|');
       if (parts.length < 4) continue;
       const id = parts[0].replace(/"/g, '').trim();
       const value = parseFloat(parts[3].replace(/"/g, '').trim());
-      if (!seen.has(id) && !isNaN(value)) { result[id] = value; seen.add(id); }
+      if (id in values || isNaN(value)) continue;
+      values[id] = value;
+      const period = parseAradPeriod(parts[2]);
+      if (period) periods[id] = period;
     }
-    console.log(`[ARAD] Fetched ${Object.keys(result).length} indicators`);
-    return Object.keys(result).length > 0 ? result : null;
+    console.log(`[ARAD] Fetched ${Object.keys(values).length} indicators`);
+    return Object.keys(values).length > 0 ? { values, periods } : null;
   } catch (err) {
     console.error(`[ARAD] Fetch error: ${err instanceof Error ? err.message : err}`);
     return null;
@@ -132,21 +153,23 @@ async function fetchFromArad(): Promise<Record<string, number> | null> {
 // ============================================================
 // Build LiveRates from ARAD data + previous values as fallback
 // ============================================================
-function buildRates(aradData: Record<string, number>, prev: Partial<LiveRates> = {}): LiveRates {
+function buildRates({ values, periods }: AradData, prev: Partial<LiveRates> = {}): LiveRates {
   return {
-    cnbRepo: aradData[INDICATORS.repoDaily] ?? aradData[INDICATORS.repoMonthly] ?? prev.cnbRepo ?? 0,
-    cnbDiscount: aradData[INDICATORS.discount] ?? prev.cnbDiscount ?? 0,
-    cnbLombard: aradData[INDICATORS.lombard] ?? prev.cnbLombard ?? 0,
-    pribor3m: aradData[INDICATORS.pribor3m] ?? prev.pribor3m ?? 0,
-    pribor1y: aradData[INDICATORS.pribor1y] ?? prev.pribor1y ?? 0,
-    mortgageAvgRate: aradData[INDICATORS.mortgageAvgRate] ?? prev.mortgageAvgRate ?? 0,
-    mortgageRateFix1y: aradData[INDICATORS.mortgageRateFix1y] ?? prev.mortgageRateFix1y ?? 0,
-    mortgageRateFix5y: aradData[INDICATORS.mortgageRateFix5y] ?? prev.mortgageRateFix5y ?? 0,
-    mortgageRateFix10y: aradData[INDICATORS.mortgageRateFix10y] ?? prev.mortgageRateFix10y ?? 0,
-    mortgageRateFix10yPlus: aradData[INDICATORS.mortgageRateFix10yPlus] ?? prev.mortgageRateFix10yPlus ?? 0,
-    mortgageRpsn: aradData[INDICATORS.mortgageRpsn] ?? prev.mortgageRpsn ?? 0,
-    mortgageVolumeTotal: aradData[INDICATORS.mortgageVolumeTotal] ?? prev.mortgageVolumeTotal ?? 0,
-    mortgageVolumeFix5y: aradData[INDICATORS.mortgageVolumeFix5y] ?? prev.mortgageVolumeFix5y ?? 0,
+    cnbRepo: values[INDICATORS.repoDaily] ?? values[INDICATORS.repoMonthly] ?? prev.cnbRepo ?? 0,
+    cnbDiscount: values[INDICATORS.discount] ?? prev.cnbDiscount ?? 0,
+    cnbLombard: values[INDICATORS.lombard] ?? prev.cnbLombard ?? 0,
+    pribor3m: values[INDICATORS.pribor3m] ?? prev.pribor3m ?? 0,
+    pribor1y: values[INDICATORS.pribor1y] ?? prev.pribor1y ?? 0,
+    mortgageAvgRate: values[INDICATORS.mortgageAvgRate] ?? prev.mortgageAvgRate ?? 0,
+    mortgageRateFix1y: values[INDICATORS.mortgageRateFix1y] ?? prev.mortgageRateFix1y ?? 0,
+    mortgageRateFix5y: values[INDICATORS.mortgageRateFix5y] ?? prev.mortgageRateFix5y ?? 0,
+    mortgageRateFix10y: values[INDICATORS.mortgageRateFix10y] ?? prev.mortgageRateFix10y ?? 0,
+    mortgageRateFix10yPlus: values[INDICATORS.mortgageRateFix10yPlus] ?? prev.mortgageRateFix10yPlus ?? 0,
+    mortgageRpsn: values[INDICATORS.mortgageRpsn] ?? prev.mortgageRpsn ?? 0,
+    // Widget i prompt ukazují průměr pro fixaci 1–5 let — období bereme z téže řady.
+    mortgageRatePeriod: periods[INDICATORS.mortgageRateFix5y] ?? prev.mortgageRatePeriod ?? null,
+    mortgageVolumeTotal: values[INDICATORS.mortgageVolumeTotal] ?? prev.mortgageVolumeTotal ?? 0,
+    mortgageVolumeFix5y: values[INDICATORS.mortgageVolumeFix5y] ?? prev.mortgageVolumeFix5y ?? 0,
     lastUpdated: today(),
     source: 'arad',
   };
@@ -156,7 +179,7 @@ function buildRates(aradData: Record<string, number>, prev: Partial<LiveRates> =
 // Save to DB (upsert by date)
 // ============================================================
 async function saveRatesToDb(db: SupabaseClient<any, any, any, any, any>, rates: LiveRates): Promise<void> {
-  const { error } = await db.from('market_rates').upsert({
+  const row: Record<string, unknown> = {
     rate_date: rates.lastUpdated,
     cnb_repo: rates.cnbRepo,
     cnb_discount: rates.cnbDiscount,
@@ -168,11 +191,18 @@ async function saveRatesToDb(db: SupabaseClient<any, any, any, any, any>, rates:
     mortgage_rate_fix5y: rates.mortgageRateFix5y,
     mortgage_rate_fix10y: rates.mortgageRateFix10y,
     mortgage_rate_fix10yplus: rates.mortgageRateFix10yPlus,
+    mortgage_rate_period: rates.mortgageRatePeriod,
     mortgage_rpsn: rates.mortgageRpsn,
     mortgage_volume_total: rates.mortgageVolumeTotal,
     mortgage_volume_fix5y: rates.mortgageVolumeFix5y,
     source: 'arad',
-  }, { onConflict: 'rate_date,source' });
+  };
+  let { error } = await db.from('market_rates').upsert(row, { onConflict: 'rate_date,source' });
+  if (error && error.message.includes('mortgage_rate_period')) {
+    // Migrace 051 v DB ještě neproběhla — uložit bez období, ať sazby nepřestanou chodit.
+    delete row.mortgage_rate_period;
+    ({ error } = await db.from('market_rates').upsert(row, { onConflict: 'rate_date,source' }));
+  }
   if (error) console.error('[Rates] DB save error:', error.message);
   else console.log(`[Rates] Saved to DB: ${rates.lastUpdated}, repo ${rates.cnbRepo}%, avg mortgage ${rates.mortgageAvgRate}%`);
 }
@@ -202,6 +232,7 @@ async function loadRatesFromDb(db: SupabaseClient<any, any, any, any, any>): Pro
     mortgageRateFix10y: Number(data.mortgage_rate_fix10y ?? 0),
     mortgageRateFix10yPlus: Number(data.mortgage_rate_fix10yplus ?? 0),
     mortgageRpsn: Number(data.mortgage_rpsn ?? 0),
+    mortgageRatePeriod: data.mortgage_rate_period ?? null,
     mortgageVolumeTotal: Number(data.mortgage_volume_total ?? 0),
     mortgageVolumeFix5y: Number(data.mortgage_volume_fix5y ?? 0),
     lastUpdated: data.rate_date,
@@ -260,6 +291,7 @@ function emptyRates(): LiveRates {
     pribor3m: 0, pribor1y: 0,
     mortgageAvgRate: 0, mortgageRateFix1y: 0, mortgageRateFix5y: 0,
     mortgageRateFix10y: 0, mortgageRateFix10yPlus: 0, mortgageRpsn: 0,
+    mortgageRatePeriod: null,
     mortgageVolumeTotal: 0, mortgageVolumeFix5y: 0,
     lastUpdated: today(), source: 'none',
   };
@@ -322,31 +354,26 @@ export async function getBankSpreads(tenantId = getDefaultTenantId()): Promise<B
 }
 
 // ============================================================
-// getDynamicDefaultRate - uses real ČNB avg mortgage rate
+// getDynamicDefaultRate - průměr ČNB ARAD pro výpočty
 // ============================================================
-export async function getDynamicDefaultRate(): Promise<{ rate: number; rpsn: number }> {
+// Vrací jen sazbu, kterou umíme doložit (ARAD, nebo poslední uložená v DB).
+// Dřív se při výpadku dopočítávala „repo + 1 %" a RPSN jako sazba × 1,04 —
+// obojí vymyšlená čísla bez zdroje. Bez dat ARAD vrací ilustrační sazbu
+// s příznakem, aby ji volající neprezentoval jako tržní.
+export async function getDynamicDefaultRate(): Promise<{ rate: number; fromArad: boolean; period: string | null }> {
   const rates = await getMarketRates();
-
-  // Use real avg mortgage rate from ČNB (fix 1-5y is most common)
   if (rates.mortgageRateFix5y > 0) {
-    return {
-      rate: rates.mortgageRateFix5y / 100,
-      rpsn: (rates.mortgageRpsn > 0 ? rates.mortgageRpsn : rates.mortgageRateFix5y * 1.04) / 100,
-    };
+    return { rate: rates.mortgageRateFix5y / 100, fromArad: true, period: rates.mortgageRatePeriod };
   }
-
-  // Fallback to avg rate
   if (rates.mortgageAvgRate > 0) {
-    return {
-      rate: rates.mortgageAvgRate / 100,
-      rpsn: (rates.mortgageRpsn > 0 ? rates.mortgageRpsn : rates.mortgageAvgRate * 1.04) / 100,
-    };
+    return { rate: rates.mortgageAvgRate / 100, fromArad: true, period: rates.mortgageRatePeriod };
   }
-
-  // Last resort: repo + 1% margin
-  const rate = round2(rates.cnbRepo + 1.0) / 100;
-  return { rate, rpsn: rate * 1.04 };
+  return { rate: ILLUSTRATIVE_RATE, fromArad: false, period: null };
 }
+
+/** Ilustrační sazba jen pro případ, že ARAD ani DB nemají data. Nikdy ji
+ *  nevydávat za tržní sazbu. */
+export const ILLUSTRATIVE_RATE = 0.05;
 
 // ============================================================
 // getBankRates - compute final rates from repo + spreads
@@ -379,42 +406,38 @@ export async function getBankRates(tenantId = getDefaultTenantId()) {
 }
 
 // ============================================================
-// getRatesContext - text for system prompt (business-oriented)
+// getRatesContext - text for system prompt
 // ============================================================
-export async function getRatesContext(tenantId = getDefaultTenantId()): Promise<string> {
-  const [rates, bankRates] = await Promise.all([
-    getMarketRates(),
-    getBankRates(tenantId),
-  ]);
-
+// Záměrně bez bank_spreads („naše sazby") a bez tvrzení o výhodnějších
+// podmínkách: skutečnou sazbu klienta neznáme a nic z toho nejde doložit
+// (CLAUDE.md 3.1). Hugo smí mluvit jen o průměru trhu podle ČNB.
+export async function getRatesContext(): Promise<string> {
+  const rates = await getMarketRates();
   const hasAvg = rates.mortgageAvgRate > 0;
+  const period = rates.mortgageRatePeriod
+    ? `prumer za ${formatReferencePeriod(rates.mortgageRatePeriod)}`
+    : 'posledni dostupny mesicni prumer';
+  const headline = rates.mortgageRateFix5y > 0 ? rates.mortgageRateFix5y : rates.mortgageAvgRate;
 
-  return `AKTUALNI SAZBY (${rates.lastUpdated}, zdroj: CNB ARAD):
+  return `AKTUALNI SAZBY (zdroj: CNB ARAD, ${period}; CNB zverejnuje s odstupem, nejde o dnesni sazby):
 
 ZAKLADNI SAZBA CNB:
 - 2T repo sazba: ${rates.cnbRepo} %
 
-${hasAvg ? `PRUMERNE SAZBY NOVYCH HYPOTEK NA BYDLENI (data CNB, prumer trhu):
+${hasAvg ? `PRUMERNE SAZBY NOVYCH HYPOTEK NA BYDLENI (prumer celeho trhu, ne nabidky konkretnich bank):
 - Prumer celkem: ${rates.mortgageAvgRate} %
 - Fixace do 1 roku: ${rates.mortgageRateFix1y} %
-- Fixace 1-5 let: ${rates.mortgageRateFix5y} %
+- Fixace 1-5 let: ${rates.mortgageRateFix5y} % (drtiva vetsina novych hypotek)
 - Fixace 5-10 let: ${rates.mortgageRateFix10y} %
-- Fixace nad 10 let: ${rates.mortgageRateFix10yPlus} %
-- RPSN (prumer): ${rates.mortgageRpsn} %` : `ORIENTACNI SAZBY (repo ${rates.cnbRepo} % + marze bank):
-- Sazby se pohybuji v rozmezi ${round2(rates.cnbRepo + 0.6)} % az ${round2(rates.cnbRepo + 1.5)} %`}
-
-${bankRates.ourRates ? `NASE SAZBY (diky exkluzivnim smlouvam se vsemi bankami):
-- Fixace 3 roky: od ${bankRates.ourRates.fix3y} %
-- Fixace 5 let: od ${bankRates.ourRates.fix5y} %
-- Fixace 10 let: od ${bankRates.ourRates.fix10y} %
-(Tyto sazby jsou orientacni - finalni nabidka zavisi na individualni situaci klienta)` : ''}
+- Fixace nad 10 let: ${rates.mortgageRateFix10yPlus} % (malo obchodu, prumer je nespolehlivy)
+- RPSN (prumer): ${rates.mortgageRpsn} %` : `Prumerne sazby hypotek z CNB ted nejsou k dispozici. Zadne konkretni cislo sazby klientovi neuvadej.`}
 
 PRAVIDLA PRO KOMUNIKACI SAZEB:
-- Sazby vyse jsou PRUMERNE sazby na trhu podle dat CNB. Klientovi rikej: "Prumerna sazba na trhu je aktualne X %, ale konkretni nabidka zavisi na vasi situaci."
+- Sazby vyse jsou PRUMERY celeho trhu podle CNB, ne nabidky bank. Klientovi rikej: "Prumerna sazba novych hypotek byla podle CNB X %, vasi konkretni sazbu urci banka podle vasi situace."
+- Sazby pro ruzne fixace NEJSOU nejnizsi a nejvyssi sazba na trhu. Rozdil mezi nimi nepodavej jako uspor, kterou klient ziska.
+- NIKDY netvrd, ze klient dostane sazbu nizsi nez prumer, ze mame vyhodnejsi sazby nebo exkluzivni smlouvy s bankami, ani ze se poradce "dostane pod nejnizsi sazbu". Nic z toho nemuzeme dolozit.
 - NIKDY nezminuj PRIBOR, IRS, diskontni sazbu - to jsou technicke pojmy
-- Zduraznuj, ze diky nasim exkluzivnim smlouvam se vsemi bankami dokazeme nabidnout VYHODNEJSI podminky nez prumer trhu
-- Presnou sazbu muze stanovit POUZE poradce po osobni konzultaci - zavisi na mnoha faktorech (vyse uveru, LTV, prijem, typ nemovitosti, ucel, fixace, pojisteni)
-- Osobni konzultace je ZDARMA a NEZAVAZNA - pri ni se probere vse dukladne a duverně
-- Kdyz klient chce presnou sazbu: "To je presne to, co vam nas poradce spocita na miru. Prumerna sazba na trhu je ${hasAvg ? rates.mortgageAvgRate : round2(rates.cnbRepo + 1.0)} %, ale my dokazeme nabidnout lepe. Staci zanechat kontakt."
-- Klient casto nevi na co se zeptat - proto je osobni konzultace tak dulezita. Poradce probere vsechny moznosti a najde nejlepsi reseni.`;
+- Presnou sazbu zna az banka po posouzeni zadosti - zavisi na vysi uveru, LTV, prijmu, typu nemovitosti, ucelu, fixaci a pojisteni. Specialista porovna skutecne nabidky bank.
+- Konzultace se specialistou je ZDARMA a NEZAVAZNA.
+- Kdyz klient chce presnou sazbu: "Presnou sazbu vam z webu nikdo poctive neslibi - urci ji banka.${hasAvg ? ` Prumer trhu byl podle CNB ${headline} %.` : ''} Specialista vam porovna skutecne nabidky bank pro vasi situaci."`;
 }

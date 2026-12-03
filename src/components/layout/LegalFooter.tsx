@@ -5,7 +5,7 @@ import { useTenant } from '@/lib/tenant/use-tenant';
 /**
  * Regulační footer.
  *
- * Why: Hypoteeka.cz nabízí zprostředkování spotřebitelského úvěru dle § 257/2016 Sb.
+ * Why: Hypoteeka.cz nabízí zprostředkování spotřebitelského úvěru dle zákona č. 257/2016 Sb.
  * Tato činnost je regulovaná ČNB. Konkrétní službu poskytují vázaní zástupci
  * samostatného zprostředkovatele SAB servis s.r.o. Provozovatel (Quadrum)
  * v této oblasti finanční služby sám neposkytuje. Wording je převzatý z

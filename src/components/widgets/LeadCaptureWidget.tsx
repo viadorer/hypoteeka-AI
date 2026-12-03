@@ -114,7 +114,7 @@ export function LeadCaptureWidget({ context, prefilledName, prefilledEmail, pref
               </div>
               <div>
                 <p className="text-sm font-medium text-on-surface/80">Porovnáte nabídky bank</p>
-                <p className="text-xs text-on-surface/40">Společně vyberete nejlepší řešení pro vaši situaci.</p>
+                <p className="text-xs text-on-surface/40">Společně projdete možnosti pro vaši situaci.</p>
               </div>
             </div>
           </div>
@@ -133,7 +133,7 @@ export function LeadCaptureWidget({ context, prefilledName, prefilledEmail, pref
         Spojte se s hypotečním specialistou
       </p>
       <p className="text-sm text-on-surface/60 mb-3">
-        Porovnáme nabídky 11 bank a vyjednáme podmínky, které běžně nedostanete. Služba je pro vás zdarma — odměnu hradí banka.
+        Specialista vám porovná skutečné nabídky bank pro vaši situaci. Konzultace je zdarma — odměnu hradí banka.
       </p>
 
       <div className="flex items-center gap-1.5 mb-4">

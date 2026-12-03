@@ -68,16 +68,20 @@ export function RefinanceWidget({ remainingBalance, currentRate, newRate, remain
 
       <div className="mt-3 space-y-2">
         <ResultRow
-          label="Měsíční úspora"
+          label="Rozdíl splátky měsíčně"
           value={`${result.monthlySaving > 0 ? '+' : ''}${formatCZK(result.monthlySaving)}`}
           valueColor={savingColor}
         />
         <ResultRow
-          label="Celková úspora"
+          label="Rozdíl za zbytek splatnosti"
           value={`${result.totalSaving > 0 ? '+' : ''}${formatCZK(result.totalSaving)}`}
           valueColor={savingColor}
         />
       </div>
+      <p className="mt-3 text-[11px] text-on-surface/50">
+        Srovnání dvou splátek při zadaných sazbách, bez poplatků za předčasné splacení a nákladů nové hypotéky.
+        Výchozí nová sazba je průměr trhu podle ČNB, ne nabídka banky.
+      </p>
     </WidgetCard>
   );
 }

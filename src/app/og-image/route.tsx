@@ -9,7 +9,7 @@ export async function GET() {
   const primary = tenant.branding.primaryColor;
 
   const title = isValuation ? 'Odhad.online' : 'Hypoteeka AI';
-  const subtitle = isValuation ? 'Orientacni odhad ceny nemovitosti' : 'Vas hypotecni poradce';
+  const subtitle = isValuation ? 'Orientacni odhad ceny nemovitosti' : 'Pruvodce hypotekou s AI';
   const features = isValuation
     ? ['Odhad ceny bytu', 'Odhad domu', 'Odhad najmu']
     : ['Kalkulacka splatky', 'Overeni bonity', 'Sazby bank'];

@@ -4,14 +4,17 @@ import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { calculateAnnuity, calculateLTV, calculateDSTI, calculateDTI, DEFAULTS } from '@/lib/calculations';
-import { formatCZK, formatPercent } from '@/lib/format';
+import { formatCZK, formatPercent, formatReferencePeriod } from '@/lib/format';
 import { SliderInput } from '@/components/widgets/shared';
 import { trackEvent } from '@/lib/analytics';
 
 interface Props {
   tenantTitle: string;
   logoUrl: string;
-  initialRate: number; // ČNB rate in % (e.g. 4.5)
+  /** Průměr ČNB ARAD pro fixaci 1–5 let v % (např. 5.18), null = data nejsou. */
+  initialRate: number | null;
+  /** Konec referenčního měsíce (ISO) nebo null. */
+  ratePeriod: string | null;
 }
 
 /** Orientační výpočet je označen jako orientační (CLAUDE.md 4.4) —
@@ -25,14 +28,17 @@ const TERMS: Array<{ value: number; label: string }> = [
   { value: 30, label: '30 let' },
 ];
 
-export function CalculatorClient({ tenantTitle, logoUrl, initialRate }: Props) {
+export function CalculatorClient({ tenantTitle, logoUrl, initialRate, ratePeriod }: Props) {
   const [price, setPrice] = useState(5_000_000);
   const [equityPct, setEquityPct] = useState(20);
   const [years, setYears] = useState(30);
   const [income, setIncome] = useState(60_000);
   const [isYoung, setIsYoung] = useState(false);
 
-  const rate = initialRate / 100; // 0.045
+  const rate = initialRate != null ? initialRate / 100 : DEFAULTS.rate;
+  const rateLabel = initialRate != null
+    ? `Průměrná sazba ${formatPercent(rate, 2)} (fixace 1–5 let, ČNB ARAD, ${ratePeriod ? `průměr za ${formatReferencePeriod(ratePeriod)}` : 'poslední dostupný měsíční průměr'})`
+    : `Ilustrační sazba ${formatPercent(rate, 2)} — data ČNB teď nejsou k dispozici`;
 
   const calc = useMemo(() => {
     const equity = price * (equityPct / 100);
@@ -59,23 +65,26 @@ export function CalculatorClient({ tenantTitle, logoUrl, initialRate }: Props) {
       return `LTV ${formatPercent(calc.ltv)} překračuje limit ${formatPercent(calc.ltvLimit)}. Zvyšte vlastní zdroje, nebo využijte stavební spoření na doplnění.`;
     }
     if (!calc.dstiOk) {
-      return `Splátka je ${formatPercent(calc.dsti)} z příjmu (limit 45 %). Zkuste delší splatnost nebo nižší cenu.`;
+      return `Splátka je ${formatPercent(calc.dsti)} z příjmu, nad orientační hranicí 45 % (limit ČNB je deaktivován, banky si hranici určují samy). Zkuste delší splatnost nebo nižší cenu.`;
     }
     if (equityPct < 20 && !isYoung) {
-      return 'Zvýšení vlastních zdrojů na 20 % vám může otevřít nižší sazbu u většiny bank.';
+      return 'S podílem úvěru nad 80 % ceny (LTV) narazíte na závazný limit ČNB — pro žadatele od 36 let je to 80 %.';
     }
-    if (equityPct >= 30) {
-      return 'Vlastní zdroje 30 %+ vám otevírají prémiové sazby a snižují celkové úroky o stovky tisíc.';
-    }
-    if (years === 30 && income > 80_000) {
-      return 'Při vašem příjmu by 20letá splatnost znamenala vyšší splátku, ale o ~30 % nižší úroky celkem.';
+    if (years === 30) {
+      // Spočítáno, ne odhadnuto: kolik úroků ubere kratší splatnost při stejné sazbě.
+      const m20 = calculateAnnuity(calc.loan, rate, 240);
+      const interest20 = m20 * 240 - calc.loan;
+      if (calc.totalInterest > 0) {
+        const less = 1 - interest20 / calc.totalInterest;
+        return `Při 20leté splatnosti by splátka byla ${formatCZK(Math.round(m20 / 10) * 10)}, tedy o ${formatCZK(Math.round((m20 - calc.monthly) / 10) * 10)} vyšší, ale úroky celkem o ${formatPercent(less, 0)} nižší (při stejné sazbě).`;
+      }
     }
     // "Splňujete všechny limity ČNB" byl tvrzení o regulaci, které pro
     // DSTI/DTI neplatí (oba deaktivovány, viz CLAUDE.md 3.2) — LTV je jediný
     // závazný limit, zbytek je orientační hranice bank.
     return calc.allOk
       ? 'Orientačně jste v pásmu, které banky obvykle akceptují. Specialista připraví konkrétní nabídky.'
-      : 'Procházíme hranice bank. Vše vyřešíme společně s Davidem.';
+      : 'Některé ukazatele jsou nad orientační hranicí bank. Konkrétní možnosti posoudí specialista.';
   }, [calc, equityPct, isYoung, years, income]);
 
   const handleContinue = () => {
@@ -122,7 +131,7 @@ export function CalculatorClient({ tenantTitle, logoUrl, initialRate }: Props) {
             Spočítejte si splátku za 2 minuty
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Aktuální sazba {formatPercent(initialRate / 100)} (5letá fixace, ČNB ARAD — poslední dostupný průměr)
+            {rateLabel}
           </p>
         </div>
 
@@ -249,19 +258,19 @@ export function CalculatorClient({ tenantTitle, logoUrl, initialRate }: Props) {
                 },
                 {
                   label: 'DSTI',
-                  note: '(orientační hranice bank)',
+                  note: '(orientační)',
                   value: formatPercent(calc.dsti),
                   ratio: calc.dsti / (DEFAULTS.dstiLimit * 1.35),
                   ok: calc.dstiOk,
-                  caption: 'Regulatorní limit ČNB je deaktivován; banky obvykle chtějí do 45 %.',
+                  caption: 'Orientační hranice 45 %: limit ČNB deaktivován od 1. 7. 2023, banky si hranici určují samy.',
                 },
                 {
                   label: 'DTI',
-                  note: '(orientační hranice bank)',
+                  note: '(orientační)',
                   value: `${calc.dti.toFixed(1).replace('.', ',')}×`,
                   ratio: calc.dti / (DEFAULTS.dtiLimit * 1.35),
                   ok: calc.dtiOk,
-                  caption: 'Regulatorní limit ČNB je deaktivován; banky obvykle chtějí do 8,5×.',
+                  caption: 'Orientační hranice 8,5×: limit ČNB deaktivován od 1. 1. 2024, banky si hranici určují samy.',
                 },
               ].map((m) => (
                 <div key={m.label}>
@@ -283,7 +292,7 @@ export function CalculatorClient({ tenantTitle, logoUrl, initialRate }: Props) {
             </div>
 
             <p className="text-label-sm text-surface-variant/70 mb-5 normal-case tracking-normal">
-              Sazba {formatPercent(initialRate / 100)} · orientační výpočet bez daní a pojištění. RPSN a přesné poplatky
+              Sazba {formatPercent(rate, 2)} · orientační výpočet bez daní a pojištění. RPSN a přesné poplatky
               najdete u konkrétní nabídky — viz{' '}
               <Link href="/nabidky#reprezentativni-priklad" className="underline hover:text-white">
                 reprezentativní příklad

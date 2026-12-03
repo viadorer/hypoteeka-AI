@@ -21,7 +21,7 @@ const STEPS_MORTGAGE = [
   {
     icon: UserCheck,
     title: 'Spojíme vás s poradcem',
-    desc: 'Specialista porovná nabídky 11 bank a vyjedná podmínky na míru vaší situaci.',
+    desc: 'Specialista porovná skutečné nabídky bank pro vaši situaci. Konkrétní podmínky vždy potvrzuje banka.',
   },
 ];
 

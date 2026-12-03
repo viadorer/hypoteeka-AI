@@ -42,11 +42,9 @@ function WidgetBridge({ toolName, args, output }: ToolData) {
           propertyPrice={args.propertyPrice as number}
           equity={args.equity as number}
           rate={(out.rate as number | undefined) ?? (args.rate as number | undefined)}
-          rpsn={(out.rpsn as number | undefined)}
+          rateBasis={out.rateBasis as any}
           years={(out.years as number | undefined) ?? (args.years as number | undefined)}
           scenarios={out.scenarios as any}
-          saving={out.saving as number | undefined}
-          monthlySaving={out.monthlySaving as number | undefined}
         />
       );
     case 'show_eligibility':

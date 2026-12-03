@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   calculateAnnuity,
-  calculateTotalInterest,
   checkEligibility,
   compareRentVsBuy,
   calculateInvestment,
@@ -10,11 +9,14 @@ import {
   calculateStressTest,
   DEFAULTS,
 } from './calculations';
-import { formatCZK, formatPercent } from './format';
-import { getDynamicDefaultRate, getMarketRates, getBankRates } from './data/rates';
+import { formatCZK, formatPercent, formatReferencePeriod } from './format';
+import { getDynamicDefaultRate, getMarketRates } from './data/rates';
 import { getCnbLimits } from './data/cnb-limits';
 import { sendBrevoEmail, buildCalculationEmailHtml } from './brevo';
 import { loadSpecialistsForWidget } from './broker-pool';
+
+/** Orientační částky na desítky korun — přesnost na korunu by byla falešná. */
+const roundTens = (n: number) => Math.round(n / 10) * 10;
 
 export const toolDefinitions = {
   show_property: {
@@ -30,7 +32,7 @@ export const toolDefinitions = {
   },
 
   show_payment: {
-    description: 'Zobraz vypocet mesicni splatky hypoteky s porovnanim sazeb (nejvyssi/prumerna/nejnizsi na trhu). Pouzij kdyz mas cenu nemovitosti a vlastni zdroje.',
+    description: 'Zobraz orientacni mesicni splatku pri prumerne sazbe trhu podle CNB a jak se zmeni pri sazbe o 0,5 p. b. nizsi nebo vyssi. Pouzij kdyz mas cenu nemovitosti a vlastni zdroje.',
     inputSchema: z.object({
       propertyPrice: z.number().describe('Cena nemovitosti v CZK'),
       equity: z.number().describe('Vlastni zdroje v CZK'),
@@ -40,70 +42,60 @@ export const toolDefinitions = {
       const rates = await getMarketRates();
       const y = years ?? DEFAULTS.years;
       const loan = propertyPrice - equity;
+      const months = y * 12;
 
-      // Collect all available fixation rates to find min/max
-      const fixRates = [
-        rates.mortgageRateFix1y,
-        rates.mortgageRateFix5y,
-        rates.mortgageRateFix10y,
-        rates.mortgageRateFix10yPlus,
-      ].filter(r => r > 0);
+      // Konkrétní sazbu klienta neznáme. Doložit umíme jen průměr ARAD pro
+      // fixaci 1–5 let (drtivá většina objemu nových hypoték). Řady pro jiné
+      // fixace NEJSOU nejnižší a nejvyšší sazba na trhu — dřív se tak vydávaly
+      // a rozdíl mezi nimi se klientovi ukazoval jako úspora.
+      const fromArad = rates.mortgageRateFix5y > 0;
+      const rate = fromArad ? rates.mortgageRateFix5y / 100 : DEFAULTS.rate;
+      const rateBasis = fromArad
+        ? { source: 'cnb-arad' as const, fixation: '1–5 let', period: rates.mortgageRatePeriod }
+        : null;
 
-      // Highest rate on market
-      const highRate = fixRates.length > 0
-        ? Math.max(...fixRates) / 100
-        : (rates.mortgageAvgRate > 0 ? (rates.mortgageAvgRate + 0.5) / 100 : DEFAULTS.rate + 0.01);
-      // Average market rate
-      const avgRate = rates.mortgageRateFix5y > 0
-        ? rates.mortgageRateFix5y / 100
-        : (rates.mortgageAvgRate > 0 ? rates.mortgageAvgRate / 100 : DEFAULTS.rate);
-      // Lowest rate on market
-      const lowRate = fixRates.length > 0
-        ? Math.min(...fixRates) / 100
-        : avgRate - 0.005;
-
-      const highMonthly = calculateAnnuity(loan, highRate, y * 12);
-      const avgMonthly = calculateAnnuity(loan, avgRate, y * 12);
-      const lowMonthly = calculateAnnuity(loan, lowRate, y * 12);
-
-      const highInterest = calculateTotalInterest(highMonthly, loan, y * 12);
-      const avgInterest = calculateTotalInterest(avgMonthly, loan, y * 12);
-      const lowInterest = calculateTotalInterest(lowMonthly, loan, y * 12);
+      const monthly = calculateAnnuity(loan, rate, months);
+      const lower = calculateAnnuity(loan, Math.max(rate - 0.005, 0.001), months);
+      const higher = calculateAnnuity(loan, rate + 0.005, months);
+      const basisText = rateBasis
+        ? `prumerne sazbe trhu ${formatPercent(rate, 2)} (CNB ARAD, fixace 1-5 let, ${rateBasis.period ? `prumer za ${formatReferencePeriod(rateBasis.period)}` : 'posledni dostupny mesicni prumer'})`
+        : `ilustracni sazbe ${formatPercent(rate, 2)} (data CNB ted nejsou k dispozici)`;
 
       return {
         loanAmount: loan,
         years: y,
-        scenarios: {
-          high: { rate: highRate, monthly: Math.round(highMonthly), totalInterest: Math.round(highInterest), label: 'Nejvyssi na trhu' },
-          avg: { rate: avgRate, monthly: Math.round(avgMonthly), totalInterest: Math.round(avgInterest), label: 'Prumer trhu' },
-          our: { rate: lowRate, monthly: Math.round(lowMonthly), totalInterest: Math.round(lowInterest), label: 'Nejnizsi na trhu' },
-        },
-        saving: Math.round(highInterest - lowInterest),
-        monthlySaving: Math.round(highMonthly - lowMonthly),
-        rate: avgRate,
-        rpsn: rates.mortgageRpsn > 0 ? rates.mortgageRpsn / 100 : avgRate * 1.04,
-        summary: `Splatka: ${formatCZK(Math.round(avgMonthly))}/mes (prumer ${formatPercent(avgRate)}). Rozsah trhu: ${formatPercent(lowRate)} az ${formatPercent(highRate)}. Rozdil az ${formatCZK(Math.round(highInterest - lowInterest))} za celou dobu. V praxi se zkuseny poradce dokaze dostat i pod nejnizsi sazbu.`,
+        rate,
+        rateBasis,
+        summary: `Splatka orientacne ${formatCZK(roundTens(monthly))}/mes pri ${basisText}. Pri sazbe o 0,5 p. b. nizsi ${formatCZK(roundTens(lower))}, o 0,5 p. b. vyssi ${formatCZK(roundTens(higher))}. Je to prumer celeho trhu, ne nabidka banky - netvrd, ze klient dostane nizsi sazbu nez prumer, a nemluv o nejnizsi ci nejvyssi sazbe na trhu ani o uspore.`,
         displayed: true,
       };
     },
   },
 
   show_eligibility: {
-    description: 'Zobraz kontrolu bonity podle pravidel CNB (LTV, DSTI, DTI). Pouzij kdyz mas cenu, vlastni zdroje A prijem.',
+    description: 'Zobraz orientacni kontrolu bonity (LTV, DSTI, DTI). Zavazny limit CNB je jen LTV; DSTI a DTI jsou u vlastniho bydleni orientacni hranice. Pouzij kdyz mas cenu, vlastni zdroje A prijem.',
     inputSchema: z.object({
       propertyPrice: z.number().describe('Cena nemovitosti v CZK'),
       equity: z.number().describe('Vlastni zdroje v CZK'),
       monthlyIncome: z.number().describe('Cisty mesicni prijem v CZK'),
       isYoung: z.boolean().optional().describe('Je klient mladsi 36 let?'),
+      isInvestment: z.boolean().optional().describe('Investicni hypoteka = treti a dalsi obytna nemovitost nebo nemovitost k pronajmu (doporuceni CNB LTV 70 %, DTI 7).'),
     }),
-    execute: async ({ propertyPrice, equity, monthlyIncome, isYoung }: { propertyPrice: number; equity: number; monthlyIncome: number; isYoung?: boolean }) => {
-      const limits = await getCnbLimits();
-      const result = checkEligibility(propertyPrice, equity, monthlyIncome, isYoung, limits);
+    execute: async ({ propertyPrice, equity, monthlyIncome, isYoung, isInvestment }: { propertyPrice: number; equity: number; monthlyIncome: number; isYoung?: boolean; isInvestment?: boolean }) => {
+      const [limits, dynamic] = await Promise.all([
+        getCnbLimits(undefined, isInvestment ? 'investment' : 'own'),
+        getDynamicDefaultRate(),
+      ]);
+      const result = checkEligibility(propertyPrice, equity, monthlyIncome, isYoung, limits, dynamic.rate);
+      const ltvKind = isInvestment ? 'doporuceni CNB pro investicni hypoteky' : 'zavazny limit CNB';
+      const values = `LTV ${formatPercent(result.ltvValue)} (${ltvKind} ${formatPercent(result.ltvLimit, 0)}), DSTI ${formatPercent(result.dstiValue)} (orientacne do ${formatPercent(result.dstiLimit, 0)}), DTI ${result.dtiValue.toFixed(1)}x (${isInvestment ? 'doporuceni CNB' : 'orientacne'} do ${result.dtiLimit}x)`;
       return {
         ...result,
+        isInvestment: !!isInvestment,
+        rate: dynamic.rate,
         summary: result.allOk
-          ? `Klient splnuje vsechny limity CNB. LTV: ${formatPercent(result.ltvValue)}, DSTI: ${formatPercent(result.dstiValue)}, DTI: ${result.dtiValue.toFixed(1)}x`
-          : `Klient nesplnuje limity CNB: ${result.reasons.join('; ')}`,
+          ? `Orientacne v pasmu: ${values}. Neni to schvaleni - o uveru rozhoduje banka. Netvrd, ze klient "splnuje vsechny limity CNB".`
+          : `Nektere ukazatele jsou mimo pasmo: ${result.reasons.join('; ')}. ${values}.`,
         displayed: true,
       };
     },
@@ -156,7 +148,8 @@ export const toolDefinitions = {
       const result = calculateAffordability(monthlyIncome, equity, isYoung, limits, dynamic.rate);
       return {
         ...result,
-        summary: `Maximalni cena nemovitosti: ${formatCZK(result.maxPropertyPrice)}, max uver: ${formatCZK(result.maxLoan)}, splatka: ${formatCZK(result.monthlyPayment)}/mes`,
+        rate: dynamic.rate,
+        summary: `Orientacne: cena nemovitosti do ${formatCZK(roundTens(result.maxPropertyPrice))}, uver do ${formatCZK(roundTens(result.maxLoan))}, splatka ${formatCZK(roundTens(result.monthlyPayment))}/mes pri ${dynamic.fromArad ? `prumerne sazbe trhu ${formatPercent(dynamic.rate, 2)} (CNB ARAD)` : `ilustracni sazbe ${formatPercent(dynamic.rate, 2)}`}. Vypocet pocita s LTV limitem CNB a orientacnimi hranicemi DSTI 45 % a DTI 8,5x (limity CNB pro DSTI a DTI jsou deaktivovane, banky si hranice urcuji samy). Kolik banka skutecne pujci, zavisi na jejim posouzeni.`,
         displayed: true,
       };
     },
@@ -172,10 +165,17 @@ export const toolDefinitions = {
     }),
     execute: async ({ remainingBalance, currentRate, newRate, remainingYears }: { remainingBalance: number; currentRate: number; newRate?: number; remainingYears: number }) => {
       const dynamic = await getDynamicDefaultRate();
-      const result = calculateRefinance(remainingBalance, currentRate, newRate ?? dynamic.rate, remainingYears);
+      const compareRate = newRate ?? dynamic.rate;
+      const result = calculateRefinance(remainingBalance, currentRate, compareRate, remainingYears);
+      const basis = newRate != null
+        ? `pri sazbe ${formatPercent(compareRate, 2)}, kterou uvedl klient`
+        : dynamic.fromArad
+          ? `pri prumerne sazbe trhu ${formatPercent(compareRate, 2)} (CNB ARAD) - neni to nabidka banky, klientova sazba muze byt vyssi i nizsi`
+          : `pri ilustracni sazbe ${formatPercent(compareRate, 2)} (data CNB ted nejsou)`;
       return {
         ...result,
-        summary: `Uspora: ${formatCZK(result.monthlySaving)}/mes, celkem: ${formatCZK(result.totalSaving)}`,
+        compareRate,
+        summary: `Rozdil splatky ${formatCZK(roundTens(result.monthlySaving))}/mes, za zbytek splatnosti priblizne ${formatCZK(Math.round(result.totalSaving / 10000) * 10000)} ${basis}. Nezapocitava poplatky za predcasne splaceni ani naklady nove hypoteky. Neslibuj usporu.`,
         displayed: true,
       };
     },
@@ -402,75 +402,10 @@ export const toolDefinitions = {
     },
   },
 
-  show_rate_comparison: {
-    description: 'Zobraz porovnani urokovych sazeb na trhu. Pouzij kdyz se klient pta na sazby, porovnani bank, nebo chce videt aktualni sazby. Sazby jsou anonymni (bez nazvu bank) a vychazi z prumeru CNB.',
-    inputSchema: z.object({
-      loanAmount: z.number().describe('Vyse uveru v CZK'),
-      years: z.number().optional().describe('Doba splatnosti v letech. Pokud klient neuvedl, NEZADAVEJ - system pouzije 30 let.'),
-    }),
-    execute: async ({ loanAmount, years }: { loanAmount: number; years?: number }) => {
-      const rates = await getMarketRates();
-      const y = years ?? DEFAULTS.years;
-
-      const fixRates = [
-        rates.mortgageRateFix1y,
-        rates.mortgageRateFix5y,
-        rates.mortgageRateFix10y,
-        rates.mortgageRateFix10yPlus,
-      ].filter(r => r > 0);
-
-      const avgRate = rates.mortgageRateFix5y > 0
-        ? rates.mortgageRateFix5y / 100
-        : (rates.mortgageAvgRate > 0 ? rates.mortgageAvgRate / 100 : DEFAULTS.rate);
-
-      const highRate = fixRates.length > 0
-        ? Math.max(...fixRates) / 100
-        : avgRate + 0.005;
-      const lowRate = fixRates.length > 0
-        ? Math.min(...fixRates) / 100
-        : avgRate - 0.005;
-
-      // Generate 5 anonymous "bank" tiers from real ČNB data
-      const spread = highRate - lowRate;
-      const tiers = [
-        { label: 'Banka A', rate: lowRate, color: '#22c55e' },
-        { label: 'Banka B', rate: lowRate + spread * 0.25, color: '#06b6d4' },
-        { label: 'Banka C', rate: avgRate, color: '#f59e0b' },
-        { label: 'Banka D', rate: lowRate + spread * 0.75, color: '#6366f1' },
-        { label: 'Banka E', rate: highRate, color: '#ef4444' },
-      ].sort((a, b) => a.rate - b.rate);
-
-      const calc = (rate: number) => {
-        const mr = rate / 12;
-        const np = y * 12;
-        return mr > 0 ? (loanAmount * mr) / (1 - Math.pow(1 + mr, -np)) : loanAmount / np;
-      };
-
-      const banks = tiers.map(t => ({
-        label: t.label,
-        rate: t.rate,
-        monthly: Math.round(calc(t.rate)),
-        color: t.color,
-      }));
-
-      const bestMonthly = banks[0].monthly;
-      const worstMonthly = banks[banks.length - 1].monthly;
-      const totalDiff = Math.round((worstMonthly - bestMonthly) * y * 12);
-
-      return {
-        loanAmount,
-        years: y,
-        banks,
-        bestRate: banks[0].rate,
-        worstRate: banks[banks.length - 1].rate,
-        bestMonthly,
-        worstMonthly,
-        totalDifference: totalDiff,
-        summary: `Porovnani sazeb: ${formatPercent(banks[0].rate)} az ${formatPercent(banks[banks.length - 1].rate)}. Rozdil az ${formatCZK(totalDiff)} za celou dobu. Zkuseny poradce se dokaze dostat i pod nejnizsi sazbu.`,
-        displayed: true,
-      };
-    },
-  },
+  // show_rate_comparison odstraněn (9/2026): z průměrů ČNB pro různé fixace
+  // vyráběl pět anonymních „bank" se štítkem „Nejlepší" a rozdílem mezi nimi
+  // jako úsporou. Sazby konkrétních bank neznáme — o sazbách Hugo mluví jen
+  // jako o průměru trhu (getRatesContext) a splátku ukazuje show_payment.
 
   show_timeline: {
     description: 'Zobraz casovou osu procesu koupe/prodeje/refinancovani nemovitosti. Pouzij kdyz se klient pta na postup, kroky, jak to probiha, co ho ceka. Edukacni widget.',

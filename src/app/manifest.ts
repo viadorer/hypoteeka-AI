@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Hypoteeka AI - Hypoteční poradce',
+    name: 'Hypoteeka AI - Průvodce hypotékou',
     short_name: 'Hypoteeka AI',
-    description: 'Spočítejte si hypotéku online s AI poradcem Hugo. Kalkulačka splátky, ověření bonity, porovnání sazeb bank.',
+    description: 'Spočítejte si orientační splátku hypotéky s AI asistentem Hugo. Průměrná sazba podle ČNB ARAD.',
     start_url: '/',
     display: 'standalone',
     background_color: '#f8f9ff',
